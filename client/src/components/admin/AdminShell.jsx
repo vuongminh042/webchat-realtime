@@ -1,8 +1,9 @@
 import { BarChart3, LayoutDashboard, Moon, Settings, ShieldCheck, Sun, Users } from 'lucide-react';
-import { NavLink, Outlet, useLocation } from 'react-router-dom';
-import { useState } from 'react';
-import { INITIAL_ADMIN_USERS } from '../../data/adminData';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { io } from 'socket.io-client';
 import { useApp } from '../../context/AppContext';
+import { apiRequest } from '../../lib/api';
 
 const ADMIN_NAV = [
   { to: '/admin/dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -11,11 +12,107 @@ const ADMIN_NAV = [
 ];
 
 export default function AdminShell() {
-  const { darkMode, setDarkMode } = useApp();
-  const [users, setUsers] = useState(INITIAL_ADMIN_USERS);
+  const { darkMode, setDarkMode, addToast, user, logout } = useApp();
+  const [users, setUsers] = useState([]);
+  const [totalUsers, setTotalUsers] = useState(0);
+  const [stats, setStats] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const knownUserIds = useRef(new Set());
+  const receivedDuringLoad = useRef(new Map());
+  const initialLoadComplete = useRef(false);
   const location = useLocation();
+  const navigate = useNavigate();
   const currentPage = ADMIN_NAV.find((item) => location.pathname === item.to);
   const pageTitle = currentPage?.label || 'Dashboard';
+
+  useEffect(() => {
+    let active = true;
+    const refreshStats = async () => {
+      const nextStats = await apiRequest('/admin/stats');
+      if (active) setStats(nextStats);
+    };
+
+    Promise.all([apiRequest('/admin/users'), apiRequest('/admin/stats')])
+      .then(([userData, statsData]) => {
+        if (!active) return;
+        const initialIds = new Set(userData.users.map((account) => account.id));
+        userData.users.forEach((account) => knownUserIds.current.add(account.id));
+        const newEvents = [...receivedDuringLoad.current.values()].filter(
+          (account) => !initialIds.has(account.id)
+        );
+        setUsers((currentUsers) => {
+          const mergedUsers = new Map(userData.users.map((account) => [account.id, account]));
+          currentUsers.forEach((account) => mergedUsers.set(account.id, account));
+          return [...mergedUsers.values()].slice(0, 250);
+        });
+        setTotalUsers(userData.total + newEvents.length);
+        setStats(statsData);
+        initialLoadComplete.current = true;
+      })
+      .catch((error) => {
+        if (active) addToast(error.message, 'error');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    const socket = io({ withCredentials: true });
+    socket.on('users:registered', (newUser) => {
+      if (knownUserIds.current.has(newUser.id)) return;
+      knownUserIds.current.add(newUser.id);
+      if (!initialLoadComplete.current) {
+        receivedDuringLoad.current.set(newUser.id, newUser);
+      }
+      setUsers((currentUsers) => {
+        return [{ ...newUser, name: newUser.displayName, joinedAt: newUser.joinedAt }, ...currentUsers].slice(0, 250);
+      });
+      setTotalUsers((count) => count + 1);
+      addToast(`Tài khoản mới: ${newUser.displayName}`, 'info');
+      refreshStats().catch((error) => addToast(error.message, 'error'));
+    });
+    socket.on('users:profile-updated', (updatedUser) => {
+      setUsers((currentUsers) =>
+        currentUsers.map((account) =>
+          account.id === updatedUser.id
+            ? {
+                ...account,
+                ...updatedUser,
+                name: updatedUser.displayName,
+                email: updatedUser.email || updatedUser.phone || '',
+                joinedAt: updatedUser.joinedAt,
+              }
+            : account
+        )
+      );
+    });
+    let realtimeErrorShown = false;
+    socket.on('connect_error', () => {
+      if (realtimeErrorShown) return;
+      realtimeErrorShown = true;
+      addToast('Không kết nối được kênh cập nhật tài khoản trực tiếp.', 'error');
+    });
+
+    return () => {
+      active = false;
+      socket.disconnect();
+    };
+  }, [addToast]);
+
+  const deleteUser = async (id) => {
+    try {
+      await apiRequest(`/admin/users/${id}`, { method: 'DELETE' });
+      knownUserIds.current.delete(id);
+      receivedDuringLoad.current.delete(id);
+      setUsers((currentUsers) => currentUsers.filter((currentUser) => currentUser.id !== id));
+      setTotalUsers((count) => Math.max(0, count - 1));
+      const nextStats = await apiRequest('/admin/stats');
+      setStats(nextStats);
+      return true;
+    } catch (error) {
+      addToast(error.message, 'error');
+      return false;
+    }
+  };
 
   const renderNavigation = (mobile = false) => (
     <nav className={mobile ? 'grid grid-cols-3 gap-2' : 'space-y-1.5'}>
@@ -82,9 +179,19 @@ export default function AdminShell() {
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <span className="hidden rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 sm:inline-flex dark:bg-emerald-950/50 dark:text-emerald-300">
-              Demo
+            <span className="hidden max-w-48 truncate text-xs text-slate-500 sm:inline dark:text-slate-400">
+              {user.email || user.phone}
             </span>
+            <button
+              type="button"
+              onClick={async () => {
+                await logout();
+                navigate('/login', { replace: true });
+              }}
+              className="rounded-lg px-2.5 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/40"
+            >
+              Đăng xuất
+            </button>
             <button
               type="button"
               onClick={() => setDarkMode(!darkMode)}
@@ -98,7 +205,15 @@ export default function AdminShell() {
 
         <main className="flex-1 overflow-y-auto p-4 pb-24 sm:p-6 md:pb-6 lg:p-8">
           <div className="mx-auto max-w-7xl">
-            <Outlet context={{ users, setUsers }} />
+            {loading ? (
+              <p className="py-16 text-center text-sm text-slate-500">Đang tải dữ liệu quản trị...</p>
+            ) : !stats ? (
+              <p className="py-16 text-center text-sm text-rose-500">
+                Không tải được dữ liệu quản trị. Hãy tải lại trang để thử lại.
+              </p>
+            ) : (
+              <Outlet context={{ users, totalUsers, stats, deleteUser }} />
+            )}
           </div>
         </main>
 

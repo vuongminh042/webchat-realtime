@@ -1,7 +1,6 @@
 import { useRef, useState } from 'react';
-import { BarChart3, Camera, Check, Copy, ImagePlus, Plus, Send, Trash2, Users, X } from 'lucide-react';
+import { BarChart3, Camera, Check, ImagePlus, Plus, Send, Trash2, Users, X } from 'lucide-react';
 import Avatar from '../common/Avatar';
-import QrCodeSvg from '../common/QrCodeSvg';
 import { useApp } from '../../context/AppContext';
 
 export function CreateGroupModal({ onClose }) {
@@ -444,10 +443,7 @@ export function MediaLightbox({ imageUrl, onClose }) {
   );
 }
 
-export function InviteGroupModal({ conversation, onClose }) {
-  const { addToast } = useApp();
-  const link = `https://${conversation.inviteCode || 'pulse.chat/g/team'}`;
-
+export function InviteGroupModal({ onClose }) {
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-sm w-full p-6 text-center space-y-4 shadow-2xl">
@@ -459,27 +455,9 @@ export function InviteGroupModal({ conversation, onClose }) {
             <X className="w-5 h-5" />
           </button>
         </div>
-        <p className="text-xs text-slate-500 dark:text-slate-400">
-          Quét mã QR hoặc gửi đường dẫn bên dưới để bạn bè tham gia{' '}
-          <strong className="text-slate-800 dark:text-slate-200">{conversation.name}</strong>.
+        <p className="text-sm text-slate-500 dark:text-slate-400">
+          Tạo liên kết mời nhóm sẽ khả dụng khi cuộc trò chuyện được lưu trên máy chủ.
         </p>
-        <QrCodeSvg seed={link} size={156} />
-        <div className="flex items-center gap-2 p-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
-          <span className="text-xs font-mono text-slate-700 dark:text-slate-200 truncate flex-1 text-left px-1">
-            {link}
-          </span>
-          <button
-            type="button"
-            onClick={() => {
-              navigator.clipboard?.writeText(link);
-              addToast('Đã sao chép liên kết mời nhóm!', 'success');
-            }}
-            className="px-2.5 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
-          >
-            <Copy className="w-3.5 h-3.5" />
-            Copy
-          </button>
-        </div>
       </div>
     </div>
   );

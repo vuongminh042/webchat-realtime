@@ -13,7 +13,6 @@ import {
   X,
 } from 'lucide-react';
 import Avatar from '../../components/common/Avatar';
-import QrCodeSvg from '../../components/common/QrCodeSvg';
 import { useApp } from '../../context/AppContext';
 
 export default function ContactsPage() {
@@ -76,7 +75,7 @@ export default function ContactsPage() {
               Danh bạ & Kết nối
             </h1>
             <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-              Quản lý bạn bè, lời mời kết bạn, tìm kiếm người dùng mới và mã QR cá nhân.
+              Quản lý danh bạ và thông tin tài khoản.
             </p>
           </div>
         </div>
@@ -91,7 +90,7 @@ export default function ContactsPage() {
               icon: UserCheck,
             },
             { id: 'add', label: 'Thêm bạn mới', icon: UserPlus },
-            { id: 'qr', label: 'Mã QR của tôi', icon: QrCode },
+            { id: 'qr', label: 'Tài khoản của tôi', icon: QrCode },
             { id: 'blocked', label: `Đã chặn (${blockedFriends.length})`, icon: Ban },
           ].map((item) => {
             const Icon = item.icon;
@@ -381,7 +380,7 @@ export default function ContactsPage() {
           </div>
         )}
 
-        {/* Tab 4: My QR Code */}
+        {/* Tab 4: Account identifier */}
         {tab === 'qr' && (
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-8 text-center max-w-md mx-auto space-y-4">
             <div className="flex justify-center">
@@ -393,10 +392,11 @@ export default function ContactsPage() {
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">@{user.username}</p>
             </div>
-            <QrCodeSvg seed={`pulsechat-user-${user.username}`} size={180} />
+            <p className="text-sm font-medium text-slate-700 dark:text-slate-300">
+              {user.email || user.phone}
+            </p>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Bạn bè có thể mở ứng dụng PulseChat và quét mã QR này để kết bạn với bạn ngay lập
-              tức.
+              Mã QR và tìm kiếm người dùng sẽ khả dụng khi danh bạ được kết nối với máy chủ.
             </p>
           </div>
         )}

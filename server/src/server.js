@@ -3,6 +3,7 @@ import app from './app.js';
 import { connectDatabase, disconnectDatabase } from './config/database.js';
 import { env } from './config/env.js';
 import { attachSocketServer } from './realtime/socket.js';
+import { ensureSystemAdmin } from './modules/auth/auth.service.js';
 
 let httpServer;
 let socketServer;
@@ -10,6 +11,7 @@ let isShuttingDown = false;
 
 async function startServer() {
   await connectDatabase();
+  await ensureSystemAdmin();
 
   httpServer = createServer(app);
   socketServer = attachSocketServer(httpServer);

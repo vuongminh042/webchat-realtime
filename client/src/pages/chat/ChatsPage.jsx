@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { BellOff, Check, CheckCheck, Edit, MessageSquarePlus, Pin, Search } from 'lucide-react';
 import Avatar from '../../components/common/Avatar';
 import ChatInfoDrawer from '../../components/chat/ChatInfoDrawer';
-import { CreateGroupModal, MediaLightbox } from '../../components/chat/ChatModals';
+import { MediaLightbox } from '../../components/chat/ChatModals';
 import ChatRoom from '../../components/chat/ChatRoom';
 import { useApp } from '../../context/AppContext';
 
@@ -14,7 +14,6 @@ export default function ChatsPage() {
   const [infoOpen, setInfoOpen] = useState(true);
   const [mobileInfoOpen, setMobileInfoOpen] = useState(false);
   const [mobileRoomOpen, setMobileRoomOpen] = useState(false);
-  const [createGroupOpen, setCreateGroupOpen] = useState(false);
   const [lightboxImage, setLightboxImage] = useState(null);
 
   const spamCount = conversations.filter((conversation) => conversation.isSpam).length;
@@ -48,14 +47,7 @@ export default function ChatsPage() {
             <h1 className="text-xl font-bold font-display text-slate-900 dark:text-white">
               Tin nhắn
             </h1>
-            <button
-              type="button"
-              onClick={() => setCreateGroupOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 text-xs font-semibold transition cursor-pointer"
-            >
-              <MessageSquarePlus className="w-4 h-4" />
-              Tạo nhóm
-            </button>
+            <span className="text-[11px] text-slate-400">Tin nhắn đang được hoàn thiện</span>
           </div>
 
           <div className="relative">
@@ -201,6 +193,19 @@ export default function ChatsPage() {
             onPreviewImage={setLightboxImage}
           />
         )}
+        {!activeConversation && (
+          <div className="flex flex-1 flex-col items-center justify-center px-6 text-center">
+            <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600 dark:bg-indigo-950/50 dark:text-indigo-300">
+              <MessageSquarePlus className="h-7 w-7" />
+            </span>
+            <h2 className="mt-4 text-base font-semibold text-slate-800 dark:text-slate-100">
+              Chưa có cuộc trò chuyện
+            </h2>
+            <p className="mt-1 max-w-sm text-sm text-slate-500 dark:text-slate-400">
+              Tin nhắn và danh bạ chưa được kết nối với máy chủ. Không có dữ liệu mẫu để hiển thị.
+            </p>
+          </div>
+        )}
       </main>
 
       {/* Right Column: Info Drawer */}
@@ -234,7 +239,6 @@ export default function ChatsPage() {
         </div>
       )}
 
-      {createGroupOpen && <CreateGroupModal onClose={() => setCreateGroupOpen(false)} />}
       {lightboxImage && (
         <MediaLightbox imageUrl={lightboxImage} onClose={() => setLightboxImage(null)} />
       )}

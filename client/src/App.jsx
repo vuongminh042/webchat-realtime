@@ -23,17 +23,35 @@ import SecuritySettings from './pages/settings/SecuritySettings';
 import SettingsPage from './pages/settings/SettingsPage';
 
 function AppRoutes() {
-  const { isAuthenticated } = useApp();
+  const { isAuthenticated, isAuthLoading, user } = useApp();
+  const homePath = user?.role === 'admin' ? '/admin/dashboard' : '/chats';
+  const loading = (
+    <div className="flex min-h-screen items-center justify-center text-sm text-slate-500">
+      Đang kiểm tra phiên đăng nhập...
+    </div>
+  );
 
   return (
     <Routes>
-      <Route path="/login" element={<LoginPage />} />
-      <Route path="/register" element={<RegisterPage />} />
+      <Route
+        path="/login"
+        element={isAuthLoading ? loading : isAuthenticated ? <Navigate to={homePath} replace /> : <LoginPage />}
+      />
+      <Route
+        path="/register"
+        element={isAuthLoading ? loading : isAuthenticated ? <Navigate to={homePath} replace /> : <RegisterPage />}
+      />
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="/terms" element={<LegalPage type="terms" />} />
       <Route path="/privacy-policy" element={<LegalPage type="privacy" />} />
 
-      <Route path="/admin" element={<AdminShell />}>
+      <Route
+        path="/admin"
+        element={
+          isAuthLoading ? loading : !isAuthenticated ? <Navigate to="/login" replace /> :
+            user?.role !== 'admin' ? <Navigate to="/chats" replace /> : <AdminShell />
+        }
+      >
         <Route index element={<Navigate to="/admin/dashboard" replace />} />
         <Route path="dashboard" element={<AdminDashboardPage />} />
         <Route path="users" element={<AdminUsersPage />} />
@@ -42,7 +60,10 @@ function AppRoutes() {
 
       <Route
         path="/"
-        element={isAuthenticated ? <AppShell /> : <Navigate to="/login" replace />}
+        element={
+          isAuthLoading ? loading : !isAuthenticated ? <Navigate to="/login" replace /> :
+            user?.role === 'admin' ? <Navigate to="/admin/dashboard" replace /> : <AppShell />
+        }
       >
         <Route index element={<Navigate to="/chats" replace />} />
         <Route path="chats" element={<ChatsPage />} />

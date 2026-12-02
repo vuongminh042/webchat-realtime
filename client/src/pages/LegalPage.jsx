@@ -17,34 +17,34 @@ const LEGAL_CONTENT = {
       },
       {
         title: 'Tính sẵn sàng của dịch vụ',
-        body: 'Các tính năng có thể được cập nhật, tạm ngừng hoặc thay đổi để duy trì và cải thiện dịch vụ. Một số chức năng trong bản giao diện hiện tại chỉ là mô phỏng và chưa thực hiện giao tiếp với máy chủ.',
+        body: 'Các tính năng có thể được cập nhật, tạm ngừng hoặc thay đổi để duy trì và cải thiện dịch vụ. Đăng ký, đăng nhập và quản lý tài khoản được xử lý qua máy chủ; các chức năng trò chuyện và liên hệ vẫn đang được hoàn thiện.',
       },
       {
-        title: 'Bản demo',
-        body: 'PulseChat trong bản này là giao diện minh họa. Nội dung điều khoản này chưa phải văn bản pháp lý chính thức; cần được rà soát và thay thế trước khi phát hành dịch vụ thực tế.',
+        title: 'Tài khoản',
+        body: 'Mỗi người dùng chỉ được đăng ký bằng email hoặc số điện thoại của mình. Không chia sẻ thông tin đăng nhập và hãy liên hệ quản trị viên nếu phát hiện hoạt động bất thường.',
       },
     ],
   },
   privacy: {
     title: 'Chính sách bảo mật',
-    description: 'Thông tin minh bạch về dữ liệu trong bản demo PulseChat.',
+    description: 'Thông tin về dữ liệu được xử lý trong PulseChat.',
     icon: ShieldCheck,
     sections: [
       {
-        title: 'Dữ liệu trong bản demo',
-        body: 'Ứng dụng khởi tạo hồ sơ, danh bạ, tin nhắn và lịch sử cuộc gọi bằng dữ liệu mẫu trong trình duyệt. Bản demo không kết nối máy chủ để đăng ký, gửi OTP, đăng nhập Google hoặc đồng bộ tin nhắn thực.',
+        title: 'Thông tin tài khoản',
+        body: 'Khi đăng ký, máy chủ lưu tên, email hoặc số điện thoại, thông tin hồ sơ và mật khẩu đã được băm. Mật khẩu dạng rõ không được lưu trong cơ sở dữ liệu.',
       },
       {
         title: 'Lưu trữ trên trình duyệt',
-        body: 'Giao diện lưu lựa chọn giao diện sáng/tối và trạng thái đăng nhập demo trong bộ nhớ trình duyệt (localStorage hoặc sessionStorage). Dữ liệu phiên làm việc khác được quản lý trong bộ nhớ ứng dụng và có thể mất khi tải lại trang.',
+        body: 'Phiên đăng nhập được quản lý bằng cookie HttpOnly do máy chủ cấp. Tùy chọn giao diện sáng/tối được lưu trên trình duyệt hiện tại.',
       },
       {
-        title: 'Quyền riêng tư trong ứng dụng',
-        body: 'Các tùy chọn như trạng thái đã xem, lần hoạt động cuối, thông báo và danh sách chặn chỉ minh họa cách cấu hình trong giao diện; chúng chưa điều khiển việc xử lý dữ liệu trên máy chủ.',
+        title: 'Chức năng đang hoàn thiện',
+        body: 'Dữ liệu danh bạ, tin nhắn và lịch sử cuộc gọi chưa được đồng bộ lên máy chủ. Tính năng khôi phục mật khẩu qua email/SMS cũng chưa hoạt động vì chưa cấu hình dịch vụ gửi mã xác minh.',
       },
       {
-        title: 'Trước khi phát hành',
-        body: 'Khi triển khai dịch vụ thật, cần công bố rõ dữ liệu được thu thập, mục đích và thời hạn lưu trữ, bên được chia sẻ, cách bảo vệ dữ liệu cũng như cách người dùng thực hiện các quyền của mình. Nội dung trang này là bản minh họa, không thay thế tư vấn pháp lý.',
+        title: 'Quản lý tài khoản',
+        body: 'Bạn có thể đăng xuất hoặc đổi mật khẩu trong phần cài đặt. Đổi mật khẩu sẽ thu hồi các phiên đăng nhập hiện có.',
       },
     ],
   },

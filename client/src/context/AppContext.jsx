@@ -1,15 +1,31 @@
-import { createContext, useContext, useEffect, useState } from 'react';
-import {
-  INITIAL_CALL_HISTORY,
-  INITIAL_CONTACTS,
-  INITIAL_CONVERSATIONS,
-  INITIAL_FRIEND_REQUESTS,
-  INITIAL_MESSAGES,
-  INITIAL_USER,
-  SUGGESTED_USERS,
-} from '../data/mockData';
+import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { io } from 'socket.io-client';
+import { apiRequest } from '../lib/api';
 
 const AppContext = createContext(null);
+
+function getAuthErrorNotification(error, action) {
+  if (error.status === 401 && action === 'login') {
+    return 'Email/số điện thoại hoặc mật khẩu không chính xác.';
+  }
+  if (error.status === 409 && action === 'register') {
+    return 'Email hoặc số điện thoại này đã được sử dụng hoặc không thể đăng ký.';
+  }
+  if (error.status === 429) {
+    return `Bạn đã thử ${action === 'register' ? 'đăng ký' : 'đăng nhập'} quá nhiều lần. Vui lòng thử lại sau.`;
+  }
+  if (error.status === 400) {
+    return action === 'register'
+      ? 'Thông tin đăng ký chưa hợp lệ. Vui lòng kiểm tra lại các trường.'
+      : 'Thông tin đăng nhập chưa hợp lệ. Vui lòng kiểm tra lại email/số điện thoại và mật khẩu.';
+  }
+  if (!Number.isInteger(error.status)) {
+    return 'Không thể kết nối đến máy chủ. Vui lòng kiểm tra kết nối mạng và thử lại.';
+  }
+  return action === 'register'
+    ? 'Không thể đăng ký lúc này. Vui lòng thử lại sau.'
+    : 'Không thể đăng nhập lúc này. Vui lòng thử lại sau.';
+}
 
 export function AppProvider({ children }) {
   const [darkMode, setDarkMode] = useState(() => {
@@ -17,26 +33,17 @@ export function AppProvider({ children }) {
     return saved === 'dark';
   });
 
-  const [isAuthenticated, setIsAuthenticated] = useState(() => {
-    const savedLocal = localStorage.getItem('pulsechat_auth');
-    const savedSession = sessionStorage.getItem('pulsechat_auth');
-    if (savedLocal !== null) return savedLocal === 'true';
-    if (savedSession !== null) return savedSession === 'true';
-    return true; // Keep the demo workspace available on a fresh browser.
-  });
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [isAuthLoading, setIsAuthLoading] = useState(true);
 
-  const [isOfflineSimulated, setIsOfflineSimulated] = useState(false);
-  const [appLocked, setAppLocked] = useState(false);
-  const [appLockPin, setAppLockPin] = useState('2026');
-
-  const [user, setUser] = useState(INITIAL_USER);
-  const [contacts, setContacts] = useState(INITIAL_CONTACTS);
-  const [friendRequests, setFriendRequests] = useState(INITIAL_FRIEND_REQUESTS);
-  const [suggestedUsers, setSuggestedUsers] = useState(SUGGESTED_USERS);
-  const [conversations, setConversations] = useState(INITIAL_CONVERSATIONS);
-  const [messagesByConv, setMessagesByConv] = useState(INITIAL_MESSAGES);
-  const [activeConvId, setActiveConvId] = useState('conv_linh');
-  const [callHistory, setCallHistory] = useState(INITIAL_CALL_HISTORY);
+  const [user, setUser] = useState(null);
+  const [contacts, setContacts] = useState([]);
+  const [friendRequests, setFriendRequests] = useState({ received: [], sent: [] });
+  const [suggestedUsers, setSuggestedUsers] = useState([]);
+  const [conversations, setConversations] = useState([]);
+  const [messagesByConv, setMessagesByConv] = useState({});
+  const [activeConvId, setActiveConvId] = useState(null);
+  const [callHistory, setCallHistory] = useState([]);
   const [activeCall, setActiveCall] = useState(null);
   const [toasts, setToasts] = useState([]);
 
@@ -66,57 +73,118 @@ export function AppProvider({ children }) {
     }
   }, [darkMode]);
 
-  const addToast = (message, type = 'success') => {
+  const addToast = useCallback((message, type = 'success') => {
     const id = Date.now() + Math.random();
     setToasts((prev) => [...prev, { id, message, type }]);
     setTimeout(() => {
       setToasts((prev) => prev.filter((t) => t.id !== id));
     }, 3500);
-  };
+  }, []);
 
-  const removeToast = (id) => {
+  const removeToast = useCallback((id) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
-  };
+  }, []);
 
-  const authenticate = (customUserPartial, rememberMe = true) => {
-    if (Object.keys(customUserPartial).length > 0) {
-      setUser((prev) => ({ ...prev, ...customUserPartial }));
+  useEffect(() => {
+    let active = true;
+    apiRequest('/auth/me')
+      .then(({ user: currentUser }) => {
+        if (!active) return;
+        setUser(currentUser);
+        setIsAuthenticated(Boolean(currentUser));
+      })
+      .catch(() => {
+        if (!active) return;
+        addToast('Không thể kiểm tra phiên đăng nhập. Vui lòng thử lại sau.', 'error');
+      })
+      .finally(() => {
+        if (active) setIsAuthLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [addToast]);
+
+  useEffect(() => {
+    if (!user?.id) return undefined;
+
+    const socket = io({ withCredentials: true });
+    socket.on('auth:account-deleted', () => {
+      setUser(null);
+      setIsAuthenticated(false);
+    });
+
+    return () => socket.disconnect();
+  }, [user?.id]);
+
+  const register = async (account) => {
+    try {
+      await apiRequest('/auth/register', { method: 'POST', body: account });
+      addToast('Đăng ký thành công! Vui lòng đăng nhập.', 'success');
+      return { success: true, error: null };
+    } catch (error) {
+      addToast(getAuthErrorNotification(error, 'register'), 'error');
+      return { success: false, error };
     }
-    setIsAuthenticated(true);
-    if (rememberMe) {
-      localStorage.setItem('pulsechat_auth', 'true');
-      sessionStorage.removeItem('pulsechat_auth');
-    } else {
-      localStorage.removeItem('pulsechat_auth');
-      sessionStorage.setItem('pulsechat_auth', 'true');
+  };
+
+  const login = async (credentials) => {
+    try {
+      const { user: currentUser } = await apiRequest('/auth/login', {
+        method: 'POST',
+        body: credentials,
+      });
+      setUser(currentUser);
+      setIsAuthenticated(true);
+      addToast('Đăng nhập thành công!', 'success');
+      return { user: currentUser, error: null };
+    } catch (error) {
+      addToast(getAuthErrorNotification(error, 'login'), 'error');
+      return { user: null, error };
     }
   };
 
-  const login = (customUserPartial = {}, { rememberMe = true } = {}) => {
-    authenticate(customUserPartial, rememberMe);
-    addToast('Đăng nhập thành công!', 'success');
+  const logout = async () => {
+    try {
+      await apiRequest('/auth/logout', { method: 'POST' });
+      addToast('Đăng xuất thành công!', 'success');
+    } catch (error) {
+      addToast(error.message, 'error');
+    } finally {
+      setUser(null);
+      setIsAuthenticated(false);
+    }
   };
 
-  const register = (customUserPartial = {}) => {
-    authenticate(customUserPartial);
-    addToast('Đăng ký thành công!', 'success');
+  const updateProfile = async (updates) => {
+    try {
+      const { user: currentUser } = await apiRequest('/auth/profile', {
+        method: 'PATCH',
+        body: updates,
+      });
+      setUser(currentUser);
+      addToast('Cập nhật hồ sơ thành công.', 'success');
+      return true;
+    } catch (error) {
+      addToast(error.message, 'error');
+      return false;
+    }
   };
 
-  const logout = () => {
-    setIsAuthenticated(false);
-    localStorage.setItem('pulsechat_auth', 'false');
-    sessionStorage.removeItem('pulsechat_auth');
-    addToast('Đăng xuất thành công!', 'success');
-  };
-
-  const updateProfile = (updates) => {
-    setUser((prev) => ({ ...prev, ...updates }));
-    addToast('Cập nhật hồ sơ thành công & đã đồng bộ tới các thiết bị!', 'success');
-  };
-
-  const changePassword = () => {
-    setUser((prev) => ({ ...prev, passwordUpdatedAt: 'Vừa xong' }));
-    addToast('Đổi mật khẩu thành công!', 'success');
+  const changePassword = async (currentPassword, newPassword) => {
+    try {
+      await apiRequest('/auth/change-password', {
+        method: 'POST',
+        body: { currentPassword, newPassword },
+      });
+      addToast('Đổi mật khẩu thành công. Vui lòng đăng nhập lại.', 'success');
+      setUser(null);
+      setIsAuthenticated(false);
+      return true;
+    } catch (error) {
+      addToast(error.message, 'error');
+      return false;
+    }
   };
 
   // Messaging actions
@@ -137,7 +205,7 @@ export function AppProvider({ children }) {
       senderAvatar: user.avatar,
       time: timeStr,
       dateGroup: 'Hôm nay',
-      status: isOfflineSimulated ? 'sending' : 'sent',
+      status: 'sent',
       reactions: [],
       pinned: false,
       ...payload,
@@ -170,7 +238,7 @@ export function AppProvider({ children }) {
             ...c,
             lastMessageTime: timeStr,
             lastMessagePreview: previewText,
-            lastMessageStatus: isOfflineSimulated ? 'sending' : 'sent',
+            lastMessageStatus: 'sent',
             lastSenderIsMe: true,
             draft: '',
           }
@@ -178,16 +246,14 @@ export function AppProvider({ children }) {
       )
     );
 
-    if (!isOfflineSimulated) {
-      setTimeout(() => {
-        setMessagesByConv((prev) => ({
-          ...prev,
-          [convId]: (prev[convId] || []).map((m) =>
-            m.id === newMsg.id ? { ...m, status: 'delivered' } : m
-          ),
-        }));
-      }, 600);
-    }
+    setTimeout(() => {
+      setMessagesByConv((prev) => ({
+        ...prev,
+        [convId]: (prev[convId] || []).map((m) =>
+          m.id === newMsg.id ? { ...m, status: 'delivered' } : m
+        ),
+      }));
+    }, 600);
   };
 
   const toggleReaction = (convId, msgId, emoji) => {
@@ -305,9 +371,8 @@ export function AppProvider({ children }) {
       id: newGroupId,
       type: 'group',
       name,
-      avatar: avatar || 'https://images.unsplash.com/photo-1517245386807-bb43f82c33c4?auto=format&fit=crop&w=256&q=80',
+      avatar: avatar || '',
       description: description || 'Nhóm trò chuyện mới trên PulseChat.',
-      inviteCode: `pulse.chat/g/${Math.random().toString(36).substring(2, 8)}`,
       pinned: false,
       muted: false,
       archived: false,
@@ -400,8 +465,8 @@ export function AppProvider({ children }) {
         id: req.userId,
         displayName: req.displayName,
         username: req.username,
-        phone: '+84 901 234 567',
-        email: `${req.username}@pulsechat.vn`,
+        phone: req.phone || '',
+        email: req.email || '',
         avatar: req.avatar,
         bio: req.note,
         statusEmoji: '👋',
@@ -500,15 +565,10 @@ export function AppProvider({ children }) {
         darkMode,
         setDarkMode,
         isAuthenticated,
+        isAuthLoading,
         login,
         register,
         logout,
-        isOfflineSimulated,
-        setIsOfflineSimulated,
-        appLocked,
-        setAppLocked,
-        appLockPin,
-        setAppLockPin,
         user,
         updateProfile,
         changePassword,

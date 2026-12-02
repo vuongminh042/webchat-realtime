@@ -1,26 +1,13 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, CheckCircle2, Eye, EyeOff, Lock, Mail, User } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Circle, Eye, EyeOff, Lock, Mail, User } from 'lucide-react';
 import AuthLayout from '../../components/auth/AuthLayout';
 import { useApp } from '../../context/AppContext';
-
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-function createUsername(displayName) {
-  return (
-    displayName
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .replace(/đ/gi, 'd')
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '.')
-      .replace(/^\.+|\.+$/g, '') || 'pulsechat.user'
-  );
-}
+import { getPasswordRequirements, validateRegistration } from '../../lib/authValidation';
 
 export default function RegisterPage() {
   const navigate = useNavigate();
-  const { register, addToast } = useApp();
+  const { register } = useApp();
 
   const [fullName, setFullName] = useState('');
   const [identifier, setIdentifier] = useState('');
@@ -28,43 +15,72 @@ export default function RegisterPage() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [agreeTerms, setAgreeTerms] = useState(false);
+  const [touched, setTouched] = useState({});
+  const [submitted, setSubmitted] = useState(false);
+  const [serverIdentifierError, setServerIdentifierError] = useState('');
+  const [serverError, setServerError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleSubmit = (e) => {
-    e.preventDefault();
+  const validationErrors = validateRegistration({
+    fullName,
+    identifier,
+    password,
+    confirmPassword,
+    agreeTerms,
+  });
+  const passwordRequirements = getPasswordRequirements(password);
+  const showPasswordRequirements = touched.password || submitted;
+  const getFieldError = (field) => {
+    if (field === 'identifier' && serverIdentifierError) return serverIdentifierError;
+    return touched[field] || submitted ? validationErrors[field] : '';
+  };
+  const termsError = getFieldError('agreeTerms');
+  const inputClass = (invalid, trailingPadding = 'pr-4') =>
+    `w-full pl-10 ${trailingPadding} py-2.5 rounded-xl border ${
+      invalid
+        ? 'border-rose-500 focus:border-rose-500 focus:ring-rose-500/20'
+        : 'border-slate-200 dark:border-slate-700 focus:border-indigo-500 focus:ring-indigo-500/20'
+    } bg-slate-50 dark:bg-slate-800/60 text-sm text-slate-900 dark:text-white focus:ring-2 outline-none transition`;
+  const touchField = (field) => setTouched((current) => ({ ...current, [field]: true }));
+
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    if (isSubmitting) return;
+    setSubmitted(true);
+    setServerError('');
+
+    if (Object.keys(validateRegistration({ fullName, identifier, password, confirmPassword, agreeTerms })).length) {
+      return;
+    }
+
     const trimmedName = fullName.trim();
     const trimmedIdentifier = identifier.trim();
-    const isEmail = EMAIL_PATTERN.test(trimmedIdentifier);
-    const phoneDigits = trimmedIdentifier.replace(/\D/g, '');
-    const isPhone = /^\+?[\d\s().-]+$/.test(trimmedIdentifier) && phoneDigits.length >= 9 && phoneDigits.length <= 15;
+    const isEmail = trimmedIdentifier.includes('@');
+    setIsSubmitting(true);
+    let result;
+    try {
+      result = await register({
+        fullName: trimmedName,
+        ...(isEmail ? { email: trimmedIdentifier } : { phone: trimmedIdentifier }),
+        password,
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
 
-    if (!trimmedName) {
-      addToast('Vui lòng nhập họ và tên.', 'error');
-      return;
-    }
-    if (!isEmail && !isPhone) {
-      addToast('Vui lòng nhập email hoặc số điện thoại hợp lệ.', 'error');
-      return;
-    }
-    if (password.length < 6) {
-      addToast('Mật khẩu cần tối thiểu 6 ký tự.', 'error');
-      return;
-    }
-    if (password !== confirmPassword) {
-      addToast('Mật khẩu xác nhận không khớp.', 'error');
-      return;
-    }
-    if (!agreeTerms) {
-      addToast('Bạn cần đồng ý Điều khoản sử dụng để tiếp tục.', 'error');
+    if (result.success) {
+      navigate('/login', { replace: true });
       return;
     }
 
-    register({
-      displayName: trimmedName,
-      username: createUsername(trimmedName),
-      email: isEmail ? trimmedIdentifier : '',
-      phone: isPhone ? trimmedIdentifier : '',
-    });
-    navigate('/chats');
+    if (result.error?.status === 409) {
+      setServerIdentifierError('Email hoặc số điện thoại này đã được sử dụng hoặc không thể đăng ký.');
+      setTouched((current) => ({ ...current, identifier: true }));
+    } else if (result.error?.status === 429) {
+      setServerError('Bạn đã thử đăng ký quá nhiều lần. Vui lòng đợi 15 phút rồi thử lại.');
+    } else {
+      setServerError('Không thể tạo tài khoản lúc này. Vui lòng kiểm tra thông tin và thử lại.');
+    }
   };
 
   return (
@@ -72,7 +88,7 @@ export default function RegisterPage() {
       title="Tạo tài khoản mới"
       subtitle="Điền thông tin bên dưới để bắt đầu trò chuyện trên PulseChat."
     >
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form noValidate onSubmit={handleSubmit} className="space-y-4">
         <div>
           <label htmlFor="register-name" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
             Họ và tên
@@ -84,13 +100,22 @@ export default function RegisterPage() {
               type="text"
               autoComplete="name"
               value={fullName}
-              onChange={(e) => setFullName(e.target.value)}
+              onChange={(event) => {
+                setFullName(event.target.value);
+                setServerError('');
+              }}
+              onBlur={() => touchField('fullName')}
               placeholder="VD: Nguyễn Minh Anh"
-              maxLength={50}
-              required
-              className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 text-sm text-slate-900 dark:text-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none transition"
+              aria-invalid={Boolean(getFieldError('fullName'))}
+              aria-describedby={getFieldError('fullName') ? 'register-name-error' : undefined}
+              className={inputClass(Boolean(getFieldError('fullName')))}
             />
           </div>
+          {getFieldError('fullName') && (
+            <p id="register-name-error" role="alert" className="mt-1.5 text-xs text-rose-600 dark:text-rose-400">
+              {getFieldError('fullName')}
+            </p>
+          )}
         </div>
 
         <div>
@@ -103,13 +128,26 @@ export default function RegisterPage() {
               id="register-identifier"
               type="text"
               autoComplete="username"
+              autoCapitalize="none"
+              spellCheck="false"
               value={identifier}
-              onChange={(e) => setIdentifier(e.target.value)}
-              placeholder="ban@domain.com hoặc 0912 345 678"
-              required
-              className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 text-sm text-slate-900 dark:text-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none transition"
+              onChange={(event) => {
+                setIdentifier(event.target.value);
+                setServerIdentifierError('');
+                setServerError('');
+              }}
+              onBlur={() => touchField('identifier')}
+              placeholder="ban@domain.com hoặc +84912345678"
+              aria-invalid={Boolean(getFieldError('identifier'))}
+              aria-describedby={getFieldError('identifier') ? 'register-identifier-error' : undefined}
+              className={inputClass(Boolean(getFieldError('identifier')))}
             />
           </div>
+          {getFieldError('identifier') && (
+            <p id="register-identifier-error" role="alert" className="mt-1.5 text-xs text-rose-600 dark:text-rose-400">
+              {getFieldError('identifier')}
+            </p>
+          )}
         </div>
 
         <div>
@@ -123,11 +161,15 @@ export default function RegisterPage() {
               type={showPassword ? 'text' : 'password'}
               autoComplete="new-password"
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Tối thiểu 6 ký tự"
-              minLength={6}
-              required
-              className="w-full pl-10 pr-11 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 text-sm text-slate-900 dark:text-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none transition"
+              onChange={(event) => {
+                setPassword(event.target.value);
+                setServerError('');
+              }}
+              onBlur={() => touchField('password')}
+              placeholder="12+ ký tự, gồm chữ hoa, chữ thường, số và ký tự đặc biệt"
+              aria-invalid={Boolean(getFieldError('password'))}
+              aria-describedby={showPasswordRequirements ? 'register-password-rules' : undefined}
+              className={inputClass(Boolean(getFieldError('password')), 'pr-11')}
             />
             <button
               type="button"
@@ -138,6 +180,25 @@ export default function RegisterPage() {
               {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
             </button>
           </div>
+          {showPasswordRequirements && (
+            <ul id="register-password-rules" aria-live="polite" className="mt-2 grid grid-cols-1 gap-1">
+              {passwordRequirements.map(({ id, label, valid }) => (
+                <li
+                  key={id}
+                  className={`flex items-center gap-1.5 text-[11px] ${
+                    valid ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'
+                  }`}
+                >
+                  {valid ? (
+                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                  ) : (
+                    <Circle className="h-3.5 w-3.5 shrink-0" />
+                  )}
+                  {label}
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
 
         <div>
@@ -151,21 +212,38 @@ export default function RegisterPage() {
               type={showPassword ? 'text' : 'password'}
               autoComplete="new-password"
               value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
+              onChange={(event) => {
+                setConfirmPassword(event.target.value);
+                setServerError('');
+              }}
+              onBlur={() => touchField('confirmPassword')}
               placeholder="Nhập lại mật khẩu"
-              minLength={6}
-              required
-              className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 text-sm text-slate-900 dark:text-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none transition"
+              aria-invalid={Boolean(getFieldError('confirmPassword'))}
+              aria-describedby={getFieldError('confirmPassword') ? 'register-confirm-password-error' : undefined}
+              className={inputClass(Boolean(getFieldError('confirmPassword')))}
             />
           </div>
+          {getFieldError('confirmPassword') && (
+            <p id="register-confirm-password-error" role="alert" className="mt-1.5 text-xs text-rose-600 dark:text-rose-400">
+              {getFieldError('confirmPassword')}
+            </p>
+          )}
         </div>
 
         <label className="flex items-start gap-2 text-xs text-slate-600 dark:text-slate-400 cursor-pointer">
           <input
             type="checkbox"
             checked={agreeTerms}
-            onChange={(e) => setAgreeTerms(e.target.checked)}
-            className="mt-0.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+            onChange={(event) => {
+              setAgreeTerms(event.target.checked);
+              setServerError('');
+            }}
+            onBlur={() => touchField('agreeTerms')}
+            aria-invalid={Boolean(termsError)}
+            aria-describedby={!agreeTerms ? 'register-terms-error' : undefined}
+            className={`mt-0.5 rounded text-indigo-600 focus:ring-indigo-500 ${
+              termsError ? 'border-rose-500 ring-rose-500' : 'border-slate-300'
+            }`}
           />
           <span>
             Tôi đồng ý với{' '}
@@ -188,17 +266,37 @@ export default function RegisterPage() {
           </span>
         </label>
 
+        {!agreeTerms && (
+          <p
+            id="register-terms-error"
+            role={termsError ? 'alert' : undefined}
+            className={`text-xs ${
+              termsError ? 'text-rose-600 dark:text-rose-400' : 'text-slate-500 dark:text-slate-400'
+            }`}
+          >
+            {termsError || 'Đồng ý với điều khoản để mở nút tạo tài khoản.'}
+          </p>
+        )}
+
+        {serverError && (
+          <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:border-rose-900/70 dark:bg-rose-950/30 dark:text-rose-300">
+            {serverError}
+          </p>
+        )}
+
         <button
           type="submit"
-          disabled={!agreeTerms}
+          disabled={isSubmitting || !agreeTerms}
           className={`w-full py-2.5 px-4 rounded-xl font-semibold text-sm flex items-center justify-center gap-2 transition ${
-            agreeTerms
-              ? 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm shadow-indigo-600/25 cursor-pointer'
-              : 'bg-slate-200 dark:bg-slate-800 text-slate-400 dark:text-slate-500 cursor-not-allowed'
+            isSubmitting
+              ? 'bg-indigo-600 text-white opacity-60 cursor-wait'
+              : agreeTerms
+                ? 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm shadow-indigo-600/25 cursor-pointer'
+                : 'bg-slate-200 dark:bg-slate-800 text-slate-400 dark:text-slate-500 cursor-not-allowed'
           }`}
         >
           <CheckCircle2 className="w-4 h-4" />
-          Tạo tài khoản
+          {isSubmitting ? 'Đang tạo tài khoản...' : 'Tạo tài khoản'}
           <ArrowRight className="w-4 h-4" />
         </button>
       </form>

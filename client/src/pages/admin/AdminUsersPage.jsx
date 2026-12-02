@@ -2,29 +2,47 @@ import { Search, Trash2, Users, X } from 'lucide-react';
 import { useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
+import Avatar from '../../components/common/Avatar';
 
-const STATUS_STYLES = {
-  'Hoạt động': 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300',
-  'Tạm khóa': 'bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300',
-  'Chờ xác minh': 'bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300',
+const PRESENCE_LABELS = {
+  online: 'Đang hoạt động',
+  busy: 'Đang bận',
+  away: 'Tạm vắng',
+};
+
+const PRESENCE_STYLES = {
+  online: {
+    badge: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300',
+    dot: 'bg-emerald-500',
+  },
+  busy: {
+    badge: 'bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300',
+    dot: 'bg-rose-500',
+  },
+  away: {
+    badge: 'bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300',
+    dot: 'bg-amber-400',
+  },
 };
 
 export default function AdminUsersPage() {
-  const { users, setUsers } = useOutletContext();
+  const { users, totalUsers, deleteUser } = useOutletContext();
   const { addToast } = useApp();
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [userToDelete, setUserToDelete] = useState(null);
 
   const filteredUsers = users.filter((user) => {
-    const matchesSearch = `${user.name} ${user.email}`.toLocaleLowerCase('vi-VN').includes(search.toLocaleLowerCase('vi-VN'));
+    const matchesSearch = `${user.name} ${user.email} ${user.phone || ''}`.toLocaleLowerCase('vi-VN').includes(search.toLocaleLowerCase('vi-VN'));
     return matchesSearch && (statusFilter === 'all' || user.status === statusFilter);
   });
 
-  const handleDelete = () => {
-    setUsers((currentUsers) => currentUsers.filter((user) => user.id !== userToDelete.id));
-    addToast(`Đã xóa tài khoản ${userToDelete.name}.`, 'success');
-    setUserToDelete(null);
+  const handleDelete = async () => {
+    const deleted = await deleteUser(userToDelete.id);
+    if (deleted) {
+      addToast(`Đã xóa tài khoản ${userToDelete.name}.`, 'success');
+      setUserToDelete(null);
+    }
   };
 
   return (
@@ -38,7 +56,7 @@ export default function AdminUsersPage() {
         </div>
         <div className="inline-flex items-center gap-2 self-start rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold dark:border-slate-800 dark:bg-slate-900">
           <Users className="h-4 w-4 text-indigo-500" />
-          {users.length} tài khoản
+          {totalUsers} tài khoản
         </div>
       </div>
 
@@ -62,19 +80,20 @@ export default function AdminUsersPage() {
             className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-800"
           >
             <option value="all">Tất cả trạng thái</option>
-            <option value="Hoạt động">Hoạt động</option>
-            <option value="Tạm khóa">Tạm khóa</option>
-            <option value="Chờ xác minh">Chờ xác minh</option>
+            <option value="active">Hoạt động</option>
+            <option value="suspended">Tạm khóa</option>
           </select>
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[720px] text-left">
+          <table className="w-full min-w-[860px] text-left">
             <thead>
               <tr className="bg-slate-50 text-[11px] font-semibold uppercase tracking-wide text-slate-400 dark:bg-slate-800/50">
                 <th className="px-5 py-3">Người dùng</th>
+                <th className="px-5 py-3">Ảnh đại diện</th>
                 <th className="px-5 py-3">Ngày tham gia</th>
                 <th className="px-5 py-3">Trạng thái</th>
+                <th className="px-5 py-3">Thao tác</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -82,14 +101,26 @@ export default function AdminUsersPage() {
                 <tr key={user.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/30">
                   <td className="px-5 py-4">
                     <p className="text-sm font-semibold">{user.name}</p>
-                    <p className="mt-0.5 text-xs text-slate-400">{user.email}</p>
+                    <p className="mt-0.5 text-xs text-slate-400">{user.email || user.phone}</p>
                   </td>
-                  <td className="px-5 py-4 text-sm text-slate-500 dark:text-slate-400">{user.joinedAt}</td>
                   <td className="px-5 py-4">
-                    <div className="flex items-center justify-between gap-3">
-                      <span className={`inline-flex rounded-full px-2.5 py-1 text-[11px] font-semibold ${STATUS_STYLES[user.status]}`}>
-                        {user.status}
+                    <Avatar src={user.avatar} name={user.name} size="sm" />
+                  </td>
+                  <td className="px-5 py-4 text-sm text-slate-500 dark:text-slate-400">
+                    {new Date(user.joinedAt).toLocaleDateString('vi-VN')}
+                  </td>
+                  <td className="px-5 py-4">
+                    <div className="space-y-1">
+                      <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ${PRESENCE_STYLES[user.presence]?.badge || PRESENCE_STYLES.online.badge}`}>
+                        <span className={`h-1.5 w-1.5 rounded-full ${PRESENCE_STYLES[user.presence]?.dot || PRESENCE_STYLES.online.dot}`} />
+                        {PRESENCE_LABELS[user.presence] || PRESENCE_LABELS.online}
                       </span>
+                    </div>
+                  </td>
+                  <td className="px-5 py-4">
+                    {user.isSystemAdmin ? (
+                      <span className="text-[11px] font-semibold text-slate-400">Quản trị hệ thống</span>
+                    ) : (
                       <button
                         type="button"
                         onClick={() => setUserToDelete(user)}
@@ -99,13 +130,13 @@ export default function AdminUsersPage() {
                         <Trash2 className="h-3.5 w-3.5" />
                         Xóa tài khoản
                       </button>
-                    </div>
+                    )}
                   </td>
                 </tr>
               ))}
               {filteredUsers.length === 0 && (
                 <tr>
-                  <td colSpan="3" className="px-5 py-12 text-center text-sm text-slate-400">
+                  <td colSpan="5" className="px-5 py-12 text-center text-sm text-slate-400">
                     Không tìm thấy tài khoản phù hợp.
                   </td>
                 </tr>
@@ -127,7 +158,7 @@ export default function AdminUsersPage() {
               <div>
                 <h2 id="delete-user-title" className="text-lg font-bold">Xóa tài khoản?</h2>
                 <p className="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">
-                  Tài khoản <strong className="text-slate-800 dark:text-slate-100">{userToDelete.name}</strong> sẽ bị xóa khỏi danh sách demo.
+                  Tài khoản <strong className="text-slate-800 dark:text-slate-100">{userToDelete.name}</strong> sẽ bị xóa khỏi cơ sở dữ liệu.
                 </p>
               </div>
               <button

@@ -2,32 +2,50 @@ import { useRef, useState } from 'react';
 import { Camera, Check, Smile, Sparkles, UserCheck } from 'lucide-react';
 import Avatar from '../../components/common/Avatar';
 import { useApp } from '../../context/AppContext';
-import { AVATAR_PRESETS, STATUS_PRESETS } from '../../data/mockData';
+import { getIdentifierError } from '../../lib/authValidation';
 
 const PRESENCE_OPTIONS = [
   { value: 'online', label: 'Đang hoạt động', dot: 'bg-emerald-500' },
   { value: 'busy', label: 'Đang bận', dot: 'bg-rose-500' },
   { value: 'away', label: 'Tạm vắng', dot: 'bg-amber-400' },
-  { value: 'invisible', label: 'Ẩn trạng thái', dot: 'bg-slate-400' },
 ];
+
+function normalizeLoginIdentifier(value) {
+  const identifier = value.trim();
+  return identifier.includes('@')
+    ? identifier.toLowerCase()
+    : identifier.replace(/[().\s-]/g, '');
+}
 
 export default function ProfileSettings() {
   const { user, updateProfile, addToast } = useApp();
   const fileInputRef = useRef(null);
 
   const [displayName, setDisplayName] = useState(user.displayName);
-  const [username, setUsername] = useState(user.username);
   const [bio, setBio] = useState(user.bio);
   const [avatar, setAvatar] = useState(user.avatar);
   const [statusEmoji, setStatusEmoji] = useState(user.statusEmoji);
   const [statusText, setStatusText] = useState(user.statusText);
   const [presence, setPresence] = useState(user.presence);
-  const [email, setEmail] = useState(user.email);
-  const [phone, setPhone] = useState(user.phone);
+  const [loginIdentifier, setLoginIdentifier] = useState(user.email || user.phone || '');
+  const [identifierTouched, setIdentifierTouched] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [currentPasswordTouched, setCurrentPasswordTouched] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+
+  const currentLoginIdentifier = user.email || user.phone || '';
+  const identifierChanged =
+    normalizeLoginIdentifier(loginIdentifier) !== normalizeLoginIdentifier(currentLoginIdentifier);
+  const identifierError = identifierTouched ? getIdentifierError(loginIdentifier) : '';
+  const currentPasswordError = currentPasswordTouched && identifierChanged && !currentPassword;
 
   const handleFileChange = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (file.size > 1_400_000) {
+      addToast('Ảnh đại diện không được lớn hơn 1.4 MB.', 'error');
+      return;
+    }
     const reader = new FileReader();
     reader.onload = () => {
       setAvatar(reader.result);
@@ -36,23 +54,49 @@ export default function ProfileSettings() {
     reader.readAsDataURL(file);
   };
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
+    if (isSaving) return;
     if (!displayName.trim()) {
       addToast('Tên hiển thị không được để trống.', 'error');
       return;
     }
-    updateProfile({
-      displayName: displayName.trim(),
-      username: username.trim().replace(/^@/, ''),
+
+    const validationError = getIdentifierError(loginIdentifier);
+    if (validationError) {
+      setIdentifierTouched(true);
+      addToast(validationError, 'error');
+      return;
+    }
+
+    if (identifierChanged && !currentPassword) {
+      setCurrentPasswordTouched(true);
+      addToast('Nhập mật khẩu hiện tại để xác nhận đổi thông tin đăng nhập.', 'error');
+      return;
+    }
+
+    const updates = {
+      fullName: displayName.trim(),
       bio: bio.trim(),
       avatar,
       statusEmoji,
       statusText: statusText.trim(),
       presence,
-      email: email.trim(),
-      phone: phone.trim(),
-    });
+      ...(identifierChanged
+        ? { loginIdentifier: loginIdentifier.trim(), currentPassword }
+        : {}),
+    };
+
+    setIsSaving(true);
+    try {
+      const saved = await updateProfile(updates);
+      if (saved && identifierChanged) {
+        setCurrentPassword('');
+        setCurrentPasswordTouched(false);
+      }
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   return (
@@ -62,8 +106,7 @@ export default function ProfileSettings() {
           Cập nhật hồ sơ cá nhân
         </h2>
         <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-          Thông tin Avatar, tên hiển thị, bio và trạng thái sẽ đồng bộ tức thì tới bạn bè trên cả
-          Web và Mobile App.
+          Cập nhật thông tin cá nhân và trạng thái hiển thị của tài khoản.
         </p>
       </div>
 
@@ -113,31 +156,6 @@ export default function ProfileSettings() {
                   </button>
                 </div>
 
-                <div>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mb-2">
-                    Hoặc chọn nhanh avatar mẫu:
-                  </p>
-                  <div className="flex flex-wrap gap-2">
-                    {AVATAR_PRESETS.map((preset, idx) => (
-                      <button
-                        key={idx}
-                        type="button"
-                        onClick={() => setAvatar(preset)}
-                        className={`relative rounded-full p-0.5 transition cursor-pointer ${
-                          avatar === preset
-                            ? 'ring-2 ring-indigo-600'
-                            : 'opacity-75 hover:opacity-100'
-                        }`}
-                      >
-                        <img
-                          src={preset}
-                          alt={`Preset ${idx + 1}`}
-                          className="w-9 h-9 rounded-full object-cover"
-                        />
-                      </button>
-                    ))}
-                  </div>
-                </div>
               </div>
             </div>
           </div>
@@ -157,14 +175,14 @@ export default function ProfileSettings() {
                   type="text"
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
-                  maxLength={50}
+                  maxLength={80}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 text-sm text-slate-900 dark:text-white focus:border-indigo-500 outline-none"
                 />
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                  Username (ID tìm kiếm)
+                  ID tài khoản
                 </label>
                 <div className="relative">
                   <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm">
@@ -172,8 +190,8 @@ export default function ProfileSettings() {
                   </span>
                   <input
                     type="text"
-                    value={username}
-                    onChange={(e) => setUsername(e.target.value)}
+                    value={user.username}
+                    readOnly
                     className="w-full pl-8 pr-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 text-sm text-slate-900 dark:text-white focus:border-indigo-500 outline-none"
                   />
                 </div>
@@ -197,30 +215,69 @@ export default function ProfileSettings() {
               />
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                  Email liên kết
+                <label htmlFor="profile-login-identifier" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                  Email hoặc số điện thoại đăng nhập
                 </label>
                 <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 text-sm text-slate-900 dark:text-white focus:border-indigo-500 outline-none"
+                  id="profile-login-identifier"
+                  type="text"
+                  autoComplete="username"
+                  autoCapitalize="none"
+                  spellCheck="false"
+                  maxLength={254}
+                  value={loginIdentifier}
+                  onChange={(event) => setLoginIdentifier(event.target.value)}
+                  onBlur={() => setIdentifierTouched(true)}
+                  aria-invalid={Boolean(identifierError)}
+                  aria-describedby={identifierError ? 'profile-login-identifier-error' : 'profile-login-identifier-help'}
+                  className={`w-full px-3.5 py-2.5 rounded-xl border bg-slate-50 dark:bg-slate-800/60 text-sm text-slate-900 dark:text-white outline-none ${
+                    identifierError
+                      ? 'border-rose-500 focus:border-rose-500'
+                      : 'border-slate-200 focus:border-indigo-500 dark:border-slate-700'
+                  }`}
                 />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                  Số điện thoại
-                </label>
-                <input
-                  type="tel"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 text-sm text-slate-900 dark:text-white focus:border-indigo-500 outline-none"
-                />
+                {identifierError ? (
+                  <p id="profile-login-identifier-error" role="alert" className="mt-1.5 text-xs text-rose-600 dark:text-rose-400">
+                    {identifierError}
+                  </p>
+                ) : (
+                  <p id="profile-login-identifier-help" className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
+                    Có thể đổi giữa email và số điện thoại. Tài khoản khác không được dùng thông tin này.
+                  </p>
+                )}
               </div>
             </div>
+
+            {identifierChanged && (
+              <div>
+                <label htmlFor="profile-current-password" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                  Mật khẩu hiện tại để xác nhận
+                </label>
+                <input
+                  id="profile-current-password"
+                  type="password"
+                  autoComplete="current-password"
+                  maxLength={128}
+                  value={currentPassword}
+                  onChange={(event) => setCurrentPassword(event.target.value)}
+                  onBlur={() => setCurrentPasswordTouched(true)}
+                  aria-invalid={currentPasswordError}
+                  aria-describedby={currentPasswordError ? 'profile-current-password-error' : undefined}
+                  className={`w-full px-3.5 py-2.5 rounded-xl border bg-slate-50 dark:bg-slate-800/60 text-sm text-slate-900 dark:text-white outline-none ${
+                    currentPasswordError
+                      ? 'border-rose-500 focus:border-rose-500'
+                      : 'border-slate-200 focus:border-indigo-500 dark:border-slate-700'
+                  }`}
+                />
+                {currentPasswordError && (
+                  <p id="profile-current-password-error" role="alert" className="mt-1.5 text-xs text-rose-600 dark:text-rose-400">
+                    Nhập mật khẩu hiện tại để xác nhận thay đổi.
+                  </p>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Status Text & Presence */}
@@ -268,28 +325,11 @@ export default function ProfileSettings() {
               </div>
             </div>
 
-            <div className="flex flex-wrap gap-2">
-              {STATUS_PRESETS.map((st, idx) => (
-                <button
-                  key={idx}
-                  type="button"
-                  onClick={() => {
-                    setStatusEmoji(st.emoji);
-                    setStatusText(st.text);
-                  }}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 hover:border-indigo-400 text-slate-700 dark:text-slate-300 transition cursor-pointer"
-                >
-                  <span>{st.emoji}</span>
-                  <span>{st.text}</span>
-                </button>
-              ))}
-            </div>
-
             <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
               <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2.5">
                 Chế độ hiển thị hoạt động
               </label>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                 {PRESENCE_OPTIONS.map((opt) => (
                   <button
                     key={opt.value}
@@ -312,10 +352,11 @@ export default function ProfileSettings() {
           <div className="flex items-center justify-end gap-3">
             <button
               type="submit"
-              className="px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm inline-flex items-center gap-2 shadow-sm shadow-indigo-600/25 transition cursor-pointer"
+              disabled={isSaving}
+              className="px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm inline-flex items-center gap-2 shadow-sm shadow-indigo-600/25 transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
             >
               <Check className="w-4 h-4" />
-              Lưu thay đổi hồ sơ
+              {isSaving ? 'Đang lưu...' : 'Lưu thay đổi hồ sơ'}
             </button>
           </div>
         </form>
@@ -342,7 +383,7 @@ export default function ProfileSettings() {
                 {displayName || 'Chưa đặt tên'}
               </h4>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                @{username || 'username'}
+                @{user.username}
               </p>
 
               {(statusEmoji || statusText) && (

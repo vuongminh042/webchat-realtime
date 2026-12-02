@@ -11,9 +11,17 @@ const clientOrigins = (process.env.CLIENT_URLS || 'http://localhost:5173')
   .map((origin) => origin.trim())
   .filter(Boolean);
 
+const jwtSecret = process.env.JWT_SECRET?.trim() || '';
+if (jwtSecret.length < 32) {
+  throw new Error('JWT_SECRET must be configured with at least 32 characters.');
+}
+
 export const env = {
   nodeEnv: process.env.NODE_ENV || 'development',
   port,
   mongoUri: process.env.MONGODB_URI?.trim() || '',
   clientOrigins,
+  jwtSecret,
+  adminEmail: (process.env.ADMIN_EMAIL || 'vuongchiminh866@gmail.com').trim().toLowerCase(),
+  adminInitialPassword: process.env.ADMIN_INITIAL_PASSWORD || '',
 };

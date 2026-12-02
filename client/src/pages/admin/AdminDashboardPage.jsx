@@ -1,16 +1,9 @@
-import { ArrowDownRight, ArrowUpRight, CircleCheck, Clock3, Users } from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight, CircleCheck, ShieldCheck, Users } from 'lucide-react';
 import { Link, useOutletContext } from 'react-router-dom';
-import { MONTHLY_SIGNUPS } from '../../data/adminData';
 import { useApp } from '../../context/AppContext';
 
-const STATUS_COLORS = {
-  'Hoạt động': '#10b981',
-  'Tạm khóa': '#f43f5e',
-  'Chờ xác minh': '#f59e0b',
-};
-
-function SignupChart({ darkMode }) {
-  const maxValue = Math.max(...MONTHLY_SIGNUPS.map((item) => item.value));
+function SignupChart({ darkMode, registrationTrend }) {
+  const maxValue = Math.max(1, ...registrationTrend.map((item) => item.value));
   const labelColor = darkMode ? '#cbd5e1' : '#475569';
 
   return (
@@ -33,7 +26,7 @@ function SignupChart({ darkMode }) {
             className="text-slate-200 dark:text-slate-800"
           />
         ))}
-        {MONTHLY_SIGNUPS.map((item, index) => {
+        {registrationTrend.map((item, index) => {
           const height = (item.value / maxValue) * 145;
           const x = 70 + index * 100;
           const y = 195 - height;
@@ -45,7 +38,7 @@ function SignupChart({ darkMode }) {
                 width="42"
                 height={height}
                 rx="8"
-                fill={index === MONTHLY_SIGNUPS.length - 1 ? '#4f46e5' : '#a5b4fc'}
+                fill={index === registrationTrend.length - 1 ? '#4f46e5' : '#a5b4fc'}
               >
                 <title>{`${item.label}: ${item.value} tài khoản`}</title>
               </rect>
@@ -75,13 +68,12 @@ function SignupChart({ darkMode }) {
   );
 }
 
-function AccountStatusChart({ users, darkMode }) {
-  const statuses = Object.keys(STATUS_COLORS).map((label) => ({
-    label,
-    count: users.filter((user) => user.status === label).length,
-    color: STATUS_COLORS[label],
-  }));
-  const total = users.length;
+function AccountStatusChart({ stats, darkMode }) {
+  const statuses = [
+    { label: 'Hoạt động', count: stats.active, color: '#10b981' },
+    { label: 'Tạm khóa', count: stats.suspended, color: '#f43f5e' },
+  ];
+  const total = stats.total;
   const circumference = 2 * Math.PI * 45;
   let offset = 0;
 
@@ -145,18 +137,15 @@ function AccountStatusChart({ users, darkMode }) {
 }
 
 export default function AdminDashboardPage() {
-  const { users } = useOutletContext();
+  const { users, totalUsers, stats } = useOutletContext();
   const { darkMode } = useApp();
-  const activeCount = users.filter((user) => user.status === 'Hoạt động').length;
-  const pendingCount = users.filter((user) => user.status === 'Chờ xác minh').length;
-  const lockedCount = users.filter((user) => user.status === 'Tạm khóa').length;
-  const latestUsers = [...users].sort((a, b) => b.joinedAt.localeCompare(a.joinedAt)).slice(0, 4);
+  const latestUsers = [...users].sort((a, b) => new Date(b.joinedAt) - new Date(a.joinedAt)).slice(0, 4);
 
   const cards = [
-    { title: 'Tổng tài khoản', value: users.length, note: 'Tài khoản trong hệ thống', icon: Users, tone: 'indigo' },
-    { title: 'Đang hoạt động', value: activeCount, note: 'Có thể sử dụng dịch vụ', icon: CircleCheck, tone: 'emerald' },
-    { title: 'Chờ xác minh', value: pendingCount, note: 'Cần hoàn tất xác minh', icon: Clock3, tone: 'amber' },
-    { title: 'Tạm khóa', value: lockedCount, note: 'Đang bị hạn chế truy cập', icon: ArrowDownRight, tone: 'rose' },
+    { title: 'Tổng tài khoản', value: totalUsers, note: 'Tài khoản trong cơ sở dữ liệu', icon: Users, tone: 'indigo' },
+    { title: 'Đang hoạt động', value: stats.active, note: 'Có thể sử dụng dịch vụ', icon: CircleCheck, tone: 'emerald' },
+    { title: 'Quản trị viên', value: stats.admins, note: 'Tài khoản có quyền quản trị', icon: ShieldCheck, tone: 'amber' },
+    { title: 'Tạm khóa', value: stats.suspended, note: 'Đang bị hạn chế truy cập', icon: ArrowDownRight, tone: 'rose' },
   ];
 
   return (
@@ -209,15 +198,15 @@ export default function AdminDashboardPage() {
         <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900 xl:col-span-2 sm:p-6">
           <div>
             <h2 className="font-semibold">Tăng trưởng tài khoản</h2>
-            <p className="mt-1 text-xs text-slate-400">Số tài khoản đăng ký mới theo tháng · dữ liệu minh họa</p>
+            <p className="mt-1 text-xs text-slate-400">Số tài khoản đăng ký mới theo tháng · dữ liệu MongoDB</p>
           </div>
-          <SignupChart darkMode={darkMode} />
+          <SignupChart darkMode={darkMode} registrationTrend={stats.registrationTrend} />
         </section>
 
         <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900 sm:p-6">
           <h2 className="font-semibold">Tình trạng tài khoản</h2>
           <p className="mt-1 text-xs text-slate-400">Phân loại tài khoản hiện có</p>
-          <AccountStatusChart users={users} darkMode={darkMode} />
+          <AccountStatusChart stats={stats} darkMode={darkMode} />
         </section>
       </div>
 
@@ -238,7 +227,9 @@ export default function AdminDashboardPage() {
                 <p className="truncate text-sm font-semibold">{user.name}</p>
                 <p className="truncate text-xs text-slate-400">{user.email}</p>
               </div>
-              <span className="shrink-0 text-xs text-slate-400">{user.joinedAt}</span>
+              <span className="shrink-0 text-xs text-slate-400">
+                {new Date(user.joinedAt).toLocaleDateString('vi-VN')}
+              </span>
             </div>
           ))}
           {latestUsers.length === 0 && (

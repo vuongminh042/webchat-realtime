@@ -330,7 +330,7 @@ export default function ChatInfoDrawer({ conversation, messages, onClose, onPrev
       )}
 
       {inviteOpen && (
-        <InviteGroupModal conversation={conversation} onClose={() => setInviteOpen(false)} />
+        <InviteGroupModal onClose={() => setInviteOpen(false)} />
       )}
     </aside>
   );

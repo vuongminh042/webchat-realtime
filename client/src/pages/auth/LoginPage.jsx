@@ -1,37 +1,59 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight, Eye, EyeOff, Lock, Mail } from 'lucide-react';
-import AuthLayout, { GoogleIcon } from '../../components/auth/AuthLayout';
+import AuthLayout from '../../components/auth/AuthLayout';
 import { useApp } from '../../context/AppContext';
+import { validateLogin } from '../../lib/authValidation';
 
 export default function LoginPage() {
   const navigate = useNavigate();
-  const { login, addToast } = useApp();
+  const { login } = useApp();
 
-  const [identifier, setIdentifier] = useState('minhanh.dev@pulsechat.vn');
-  const [password, setPassword] = useState('PulseChat@2026');
+  const [identifier, setIdentifier] = useState('');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
+  const [touched, setTouched] = useState({});
+  const [submitted, setSubmitted] = useState(false);
+  const [serverError, setServerError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    const value = identifier.trim();
-    if (!value || !password) {
-      addToast('Vui lòng nhập email hoặc số điện thoại và mật khẩu.', 'error');
-      return;
+  const validationErrors = validateLogin({ identifier, password });
+  const getFieldError = (field) =>
+    touched[field] || submitted ? validationErrors[field] : '';
+  const inputClass = (invalid, trailingPadding = 'pr-4') =>
+    `w-full pl-10 ${trailingPadding} py-2.5 rounded-xl border ${
+      invalid
+        ? 'border-rose-500 focus:border-rose-500 focus:ring-rose-500/20'
+        : 'border-slate-200 dark:border-slate-700 focus:border-indigo-500 focus:ring-indigo-500/20'
+    } bg-slate-50 dark:bg-slate-800/60 text-sm text-slate-900 dark:text-white focus:ring-2 outline-none transition`;
+  const touchField = (field) => setTouched((current) => ({ ...current, [field]: true }));
+
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    if (isSubmitting) return;
+    setSubmitted(true);
+    setServerError('');
+
+    if (Object.keys(validateLogin({ identifier, password })).length) return;
+
+    setIsSubmitting(true);
+    let result;
+    try {
+      result = await login({ identifier: identifier.trim(), password, rememberMe });
+    } finally {
+      setIsSubmitting(false);
     }
 
-    const userContact = value.includes('@') ? { email: value } : { phone: value };
-    login(userContact, { rememberMe });
-    navigate('/chats');
-  };
-
-  const handleGoogleLogin = () => {
-    addToast('Đang xác thực với Google...', 'info');
-    setTimeout(() => {
-      login();
-      navigate('/chats');
-    }, 450);
+    if (result.user) {
+      navigate(result.user.role === 'admin' ? '/admin/dashboard' : '/chats', { replace: true });
+    } else if (result.error?.status === 401) {
+      setServerError('Email/số điện thoại hoặc mật khẩu không chính xác.');
+    } else if (result.error?.status === 429) {
+      setServerError('Bạn đã thử đăng nhập quá nhiều lần. Vui lòng đợi 15 phút rồi thử lại.');
+    } else {
+      setServerError('Không thể đăng nhập lúc này. Vui lòng thử lại sau.');
+    }
   };
 
   return (
@@ -39,7 +61,7 @@ export default function LoginPage() {
       title="Chào mừng trở lại"
       subtitle="Đăng nhập để tiếp tục trò chuyện trên PulseChat."
     >
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form noValidate onSubmit={handleSubmit} className="space-y-4">
         <div>
           <label htmlFor="login-identifier" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
             Email hoặc số điện thoại
@@ -50,13 +72,25 @@ export default function LoginPage() {
               id="login-identifier"
               type="text"
               autoComplete="username"
+              autoCapitalize="none"
+              spellCheck="false"
               value={identifier}
-              onChange={(e) => setIdentifier(e.target.value)}
-              placeholder="ban@domain.com hoặc 0912 345 678"
-              required
-              className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 text-sm text-slate-900 dark:text-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none transition"
+              onChange={(event) => {
+                setIdentifier(event.target.value);
+                setServerError('');
+              }}
+              onBlur={() => touchField('identifier')}
+              placeholder="ban@domain.com hoặc +84912345678"
+              aria-invalid={Boolean(getFieldError('identifier'))}
+              aria-describedby={getFieldError('identifier') ? 'login-identifier-error' : undefined}
+              className={inputClass(Boolean(getFieldError('identifier')))}
             />
           </div>
+          {getFieldError('identifier') && (
+            <p id="login-identifier-error" role="alert" className="mt-1.5 text-xs text-rose-600 dark:text-rose-400">
+              {getFieldError('identifier')}
+            </p>
+          )}
         </div>
 
         <div>
@@ -78,10 +112,15 @@ export default function LoginPage() {
               type={showPassword ? 'text' : 'password'}
               autoComplete="current-password"
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              onChange={(event) => {
+                setPassword(event.target.value);
+                setServerError('');
+              }}
+              onBlur={() => touchField('password')}
               placeholder="Nhập mật khẩu"
-              required
-              className="w-full pl-10 pr-11 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 text-sm text-slate-900 dark:text-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none transition"
+              aria-invalid={Boolean(getFieldError('password'))}
+              aria-describedby={getFieldError('password') ? 'login-password-error' : undefined}
+              className={inputClass(Boolean(getFieldError('password')), 'pr-11')}
             />
             <button
               type="button"
@@ -92,6 +131,11 @@ export default function LoginPage() {
               {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
             </button>
           </div>
+          {getFieldError('password') && (
+            <p id="login-password-error" role="alert" className="mt-1.5 text-xs text-rose-600 dark:text-rose-400">
+              {getFieldError('password')}
+            </p>
+          )}
         </div>
 
         <label className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-400 cursor-pointer select-none">
@@ -104,32 +148,21 @@ export default function LoginPage() {
           Duy trì phiên đăng nhập trên trình duyệt này
         </label>
 
+        {serverError && (
+          <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:border-rose-900/70 dark:bg-rose-950/30 dark:text-rose-300">
+            {serverError}
+          </p>
+        )}
+
         <button
           type="submit"
-          className="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-sm shadow-indigo-600/25 transition cursor-pointer"
+          disabled={isSubmitting}
+          className="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 disabled:cursor-wait text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-sm shadow-indigo-600/25 transition cursor-pointer"
         >
-          Đăng nhập
+          {isSubmitting ? 'Đang đăng nhập...' : 'Đăng nhập'}
           <ArrowRight className="w-4 h-4" />
         </button>
       </form>
-
-      <div className="relative my-5">
-        <div className="absolute inset-0 flex items-center">
-          <div className="w-full border-t border-slate-200 dark:border-slate-800" />
-        </div>
-        <div className="relative flex justify-center text-xs">
-          <span className="px-3 bg-white dark:bg-slate-900 text-slate-400">Hoặc đăng nhập với</span>
-        </div>
-      </div>
-
-      <button
-        type="button"
-        onClick={handleGoogleLogin}
-        className="w-full flex items-center justify-center gap-2.5 py-2.5 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/60 hover:bg-slate-50 dark:hover:bg-slate-800 text-sm font-medium text-slate-700 dark:text-slate-200 transition cursor-pointer"
-      >
-        <GoogleIcon />
-        Đăng nhập với Google
-      </button>
 
       <p className="text-center text-xs text-slate-500 dark:text-slate-400 mt-6">
         Chưa có tài khoản PulseChat?{' '}

@@ -22,7 +22,6 @@ const PRESENCE_COLOR = {
   online: 'bg-emerald-500',
   busy: 'bg-rose-500',
   away: 'bg-amber-400',
-  invisible: 'bg-slate-400',
 };
 
 export default function Avatar({
@@ -66,7 +65,7 @@ export default function Avatar({
         </div>
       )}
 
-      {presence && presence !== 'invisible' && !isSaved && (
+      {presence && !isSaved && (
         <span
           title={presence}
           className={`absolute bottom-0 right-0 ${dotClass} rounded-full border-white dark:border-slate-900 ${
