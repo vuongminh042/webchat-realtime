@@ -21,7 +21,7 @@ const LEGAL_CONTENT = {
       },
       {
         title: 'Tài khoản',
-        body: 'Mỗi người dùng chỉ được đăng ký bằng email hoặc số điện thoại của mình. Không chia sẻ thông tin đăng nhập và hãy liên hệ quản trị viên nếu phát hiện hoạt động bất thường.',
+        body: 'Mỗi người dùng chỉ được đăng ký bằng email của mình. Không chia sẻ thông tin đăng nhập và hãy liên hệ quản trị viên nếu phát hiện hoạt động bất thường.',
       },
     ],
   },
@@ -32,7 +32,7 @@ const LEGAL_CONTENT = {
     sections: [
       {
         title: 'Thông tin tài khoản',
-        body: 'Khi đăng ký, máy chủ lưu tên, email hoặc số điện thoại, thông tin hồ sơ và mật khẩu đã được băm. Mật khẩu dạng rõ không được lưu trong cơ sở dữ liệu.',
+        body: 'Khi đăng ký, máy chủ lưu tên, email, thông tin hồ sơ và mật khẩu đã được băm. Mật khẩu dạng rõ không được lưu trong cơ sở dữ liệu.',
       },
       {
         title: 'Lưu trữ trên trình duyệt',

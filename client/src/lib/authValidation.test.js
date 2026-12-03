@@ -15,11 +15,10 @@ const validRegistration = {
   agreeTerms: true,
 };
 
-test('identifier validation accepts email and formatted international phones', () => {
+test('identifier validation accepts emails and rejects non-email identifiers', () => {
   assert.equal(getIdentifierError(' user@example.com '), '');
-  assert.equal(getIdentifierError('+84 (912) 345-678'), '');
   assert.notEqual(getIdentifierError('not-an-email'), '');
-  assert.notEqual(getIdentifierError('+84 123'), '');
+  assert.notEqual(getIdentifierError('0912345678'), '');
 });
 
 test('registration validates name, password, confirmation, and terms', () => {
@@ -53,7 +52,7 @@ test('password requirements cover length, character classes, and whitespace', ()
   assert.equal(requirements.find(({ id }) => id === 'whitespace')?.valid, false);
 });
 
-test('login validates identifier and password without rejecting legacy password formats', () => {
+test('login validates email identifier and password without rejecting legacy password formats', () => {
   assert.deepEqual(validateLogin({ identifier: 'user@example.com', password: 'legacy' }), {});
   assert.equal(validateLogin({ identifier: 'bad', password: '' }).identifier.length > 0, true);
   assert.equal(validateLogin({ identifier: 'user@example.com', password: '' }).password, 'Vui lòng nhập mật khẩu.');

@@ -51,3 +51,49 @@
 .typing-dot-3 {
   animation: pulse-dot 1.2s infinite ease-in-out 0.36s;
 }
+
+@keyframes christmas-fall {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -6vh, 0) rotate(0deg);
+  }
+  12% {
+    opacity: 0.55;
+  }
+  88% {
+    opacity: 0.45;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(22px, 108vh, 0) rotate(260deg);
+  }
+}
+
+.christmas-snowflake {
+  top: -1.5rem;
+  animation: christmas-fall 15s linear infinite;
+}
+
+@keyframes christmas-twinkle {
+  from {
+    opacity: 0.55;
+    transform: scale(0.82);
+    box-shadow: 0 0 5px currentColor;
+  }
+  to {
+    opacity: 1;
+    transform: scale(1.12);
+    box-shadow: 0 0 15px currentColor;
+  }
+}
+
+.christmas-light {
+  animation: christmas-twinkle 2.4s ease-in-out infinite alternate;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .christmas-snowflake,
+  .christmas-light {
+    animation: none;
+  }
+}

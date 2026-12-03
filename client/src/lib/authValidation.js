@@ -7,20 +7,13 @@ const hasControlCharacters = (value) =>
 
 export function getIdentifierError(value) {
   const identifier = value.trim();
-  if (!identifier) return 'Vui lòng nhập email hoặc số điện thoại.';
-  if (identifier.length > 254) return 'Email hoặc số điện thoại quá dài.';
+  if (!identifier) return 'Vui lòng nhập email.';
+  if (identifier.length > 254) return 'Email quá dài.';
 
-  if (identifier.includes('@')) {
-    const [localPart] = identifier.split('@');
-    return localPart.length <= 64 && emailPattern.test(identifier)
-      ? ''
-      : 'Vui lòng nhập địa chỉ email hợp lệ.';
-  }
-
-  const normalizedPhone = identifier.replace(/[().\s-]/g, '');
-  return /^\+?\d{7,15}$/.test(normalizedPhone)
+  const [localPart] = identifier.split('@');
+  return localPart.length <= 64 && emailPattern.test(identifier)
     ? ''
-    : 'Vui lòng nhập số điện thoại hợp lệ (7–15 chữ số).';
+    : 'Vui lòng nhập địa chỉ email hợp lệ.';
 }
 
 export function getPasswordRequirements(password) {

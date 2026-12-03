@@ -22,7 +22,7 @@ export async function listUsers() {
     users: users.map((user) => ({
       ...toPublicUser(user),
       name: user.fullName,
-      email: user.email || user.phone || '',
+      email: user.email || '',
       joinedAt: user.createdAt,
     })),
     total,

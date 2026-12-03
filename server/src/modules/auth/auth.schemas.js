@@ -7,12 +7,6 @@ const emailSchema = z
   .max(254, 'Email is too long.')
   .email('Enter a valid email address.');
 
-const phoneSchema = z
-  .string()
-  .trim()
-  .transform((value) => value.replace(/[().\s-]/g, ''))
-  .refine((value) => /^\+?\d{7,15}$/.test(value), 'Enter a valid phone number.');
-
 const fullNameSchema = z
   .string()
   .trim()
@@ -20,17 +14,7 @@ const fullNameSchema = z
   .max(80, 'Name must be no more than 80 characters.')
   .refine((value) => !/[\u0000-\u001f\u007f]/.test(value), 'Name contains invalid characters.');
 
-const loginIdentifierSchema = z
-  .string()
-  .trim()
-  .max(254, 'Email hoặc số điện thoại quá dài.')
-  .refine(
-    (value) =>
-      value.includes('@')
-        ? emailSchema.safeParse(value).success
-        : phoneSchema.safeParse(value).success,
-    'Vui lòng nhập email hoặc số điện thoại hợp lệ.'
-  );
+const loginIdentifierSchema = emailSchema;
 
 export const passwordSchema = z
   .string()
@@ -45,14 +29,31 @@ export const passwordSchema = z
 export const registerSchema = z
   .object({
     fullName: fullNameSchema,
-    email: emailSchema.optional(),
-    phone: phoneSchema.optional(),
+    email: emailSchema,
     password: passwordSchema,
   })
-  .strict()
-  .refine((value) => Boolean(value.email) !== Boolean(value.phone), {
-    message: 'Enter either an email address or a phone number.',
-  });
+  .strict();
+
+export const emailRequestSchema = z
+  .object({
+    email: emailSchema,
+  })
+  .strict();
+
+export const emailOtpSchema = z
+  .object({
+    email: emailSchema,
+    code: z.string().regex(/^\d{6}$/, 'Nhập mã OTP gồm 6 chữ số.'),
+  })
+  .strict();
+
+export const resetPasswordSchema = z
+  .object({
+    email: emailSchema,
+    code: z.string().regex(/^\d{6}$/, 'Nhập mã OTP gồm 6 chữ số.'),
+    newPassword: passwordSchema,
+  })
+  .strict();
 
 export const loginSchema = z
   .object({
@@ -62,10 +63,17 @@ export const loginSchema = z
   })
   .strict();
 
+export const googleLoginSchema = z
+  .object({
+    credential: z.string().min(1).max(4096),
+    rememberMe: z.boolean().default(false),
+  })
+  .strict();
+
 export const profileSchema = z
   .object({
     fullName: fullNameSchema.optional(),
-    loginIdentifier: loginIdentifierSchema.optional(),
+    loginIdentifier: emailSchema.optional(),
     currentPassword: z
       .string()
       .min(1, 'Vui lòng nhập mật khẩu hiện tại.')
@@ -91,7 +99,7 @@ export const profileSchema = z
     ({ loginIdentifier, currentPassword }) =>
       (loginIdentifier === undefined) === (currentPassword === undefined),
     {
-      message: 'Cần nhập mật khẩu hiện tại để đổi email hoặc số điện thoại đăng nhập.',
+      message: 'Cần nhập mật khẩu hiện tại để đổi email đăng nhập.',
       path: ['currentPassword'],
     }
   )

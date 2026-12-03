@@ -54,14 +54,13 @@ export default function RegisterPage() {
     }
 
     const trimmedName = fullName.trim();
-    const trimmedIdentifier = identifier.trim();
-    const isEmail = trimmedIdentifier.includes('@');
+    const email = identifier.trim().toLowerCase();
     setIsSubmitting(true);
     let result;
     try {
       result = await register({
         fullName: trimmedName,
-        ...(isEmail ? { email: trimmedIdentifier } : { phone: trimmedIdentifier }),
+        email,
         password,
       });
     } finally {
@@ -69,12 +68,12 @@ export default function RegisterPage() {
     }
 
     if (result.success) {
-      navigate('/login', { replace: true });
+      navigate('/verify-email', { replace: true, state: { email: result.email } });
       return;
     }
 
     if (result.error?.status === 409) {
-      setServerIdentifierError('Email hoặc số điện thoại này đã được sử dụng hoặc không thể đăng ký.');
+      setServerIdentifierError('Email này đã được sử dụng hoặc không thể đăng ký.');
       setTouched((current) => ({ ...current, identifier: true }));
     } else if (result.error?.status === 429) {
       setServerError('Bạn đã thử đăng ký quá nhiều lần. Vui lòng đợi 15 phút rồi thử lại.');
@@ -86,7 +85,7 @@ export default function RegisterPage() {
   return (
     <AuthLayout
       title="Tạo tài khoản mới"
-      subtitle="Điền thông tin bên dưới để bắt đầu trò chuyện trên PulseChat."
+      subtitle="Điền thông tin bên dưới. Bạn sẽ xác minh email trước khi tài khoản được tạo."
     >
       <form noValidate onSubmit={handleSubmit} className="space-y-4">
         <div>
@@ -120,14 +119,14 @@ export default function RegisterPage() {
 
         <div>
           <label htmlFor="register-identifier" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-            Email hoặc số điện thoại
+            Email
           </label>
           <div className="relative">
             <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               id="register-identifier"
-              type="text"
-              autoComplete="username"
+              type="email"
+              autoComplete="email"
               autoCapitalize="none"
               spellCheck="false"
               value={identifier}
@@ -137,7 +136,7 @@ export default function RegisterPage() {
                 setServerError('');
               }}
               onBlur={() => touchField('identifier')}
-              placeholder="ban@domain.com hoặc +84912345678"
+              placeholder="ban@domain.com"
               aria-invalid={Boolean(getFieldError('identifier'))}
               aria-describedby={getFieldError('identifier') ? 'register-identifier-error' : undefined}
               className={inputClass(Boolean(getFieldError('identifier')))}

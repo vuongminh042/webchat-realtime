@@ -52,12 +52,11 @@ export default function ContactsPage() {
   const normalizedDirectoryQuery = directoryQuery.trim().replace(/^@/, '').toLocaleLowerCase('vi-VN');
   const directoryResults = normalizedDirectoryQuery
     ? directoryCandidates.filter((person) => {
-        const searchable = [person.displayName, person.username, person.email, person.phone]
+        const searchable = [person.displayName, person.username, person.email]
           .filter(Boolean)
           .join(' ')
           .toLocaleLowerCase('vi-VN');
-        const digits = directoryQuery.replace(/\D/g, '');
-        return searchable.includes(normalizedDirectoryQuery) || (digits && (person.phone || '').replace(/\D/g, '').includes(digits));
+        return searchable.includes(normalizedDirectoryQuery);
       })
     : [];
 
@@ -286,7 +285,7 @@ export default function ContactsPage() {
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-6 space-y-5">
             <div>
               <h3 className="text-sm font-bold text-slate-900 dark:text-white mb-2">
-                Tìm người dùng mới qua SĐT, Email hoặc @username
+                Tìm người dùng mới qua Email hoặc @username
               </h3>
               <form
                 onSubmit={(e) => {
@@ -299,8 +298,8 @@ export default function ContactsPage() {
                   type="text"
                   value={directoryQuery}
                   onChange={(e) => setDirectoryQuery(e.target.value)}
-                  placeholder="Nhập số điện thoại, email hoặc @username..."
-                  aria-label="Tìm người dùng theo số điện thoại, email hoặc username"
+                  placeholder="Nhập email hoặc @username..."
+                  aria-label="Tìm người dùng theo email hoặc username"
                   className="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm outline-none focus:border-indigo-500"
                 />
                 <button
@@ -323,7 +322,7 @@ export default function ContactsPage() {
                     Chưa tìm thấy người dùng
                   </p>
                   <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                    Kiểm tra lại số điện thoại, email hoặc username rồi thử lại.
+                    Kiểm tra lại email hoặc username rồi thử lại.
                   </p>
                 </div>
               ) : !normalizedDirectoryQuery && suggestedUsers.length === 0 ? (
@@ -393,7 +392,7 @@ export default function ContactsPage() {
               <p className="text-xs text-slate-500 dark:text-slate-400">@{user.username}</p>
             </div>
             <p className="text-sm font-medium text-slate-700 dark:text-slate-300">
-              {user.email || user.phone}
+              {user.email}
             </p>
             <p className="text-xs text-slate-500 dark:text-slate-400">
               Mã QR và tìm kiếm người dùng sẽ khả dụng khi danh bạ được kết nối với máy chủ.

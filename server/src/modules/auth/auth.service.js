@@ -13,9 +13,8 @@ export function toPublicUser(user) {
   return {
     id: user.id || String(user._id),
     displayName: user.fullName,
-    username: user.email?.split('@')[0] || user.phone || '',
+    username: user.email?.split('@')[0] || '',
     email: user.email || '',
-    phone: user.phone || '',
     role: user.role,
     status: user.status,
     isSystemAdmin: user.isSystemAdmin,
@@ -29,37 +28,11 @@ export function toPublicUser(user) {
   };
 }
 
-export async function registerUser({ fullName, email, phone, password }) {
-  if (email === env.adminEmail) {
-    throw new AppError(409, 'This email is reserved for the system administrator.');
-  }
-
-  const identity = email ? { email } : { phone };
-  const existingUser = await User.exists(identity);
-  if (existingUser) {
-    throw new AppError(409, 'An account with this email or phone number already exists.');
-  }
-
-  const passwordHash = await bcrypt.hash(password, PASSWORD_SALT_ROUNDS);
-  try {
-    const user = await User.create({ fullName, email, phone, passwordHash });
-    return toPublicUser(user);
-  } catch (error) {
-    if (error?.code === 11000) {
-      throw new AppError(409, 'An account with this email or phone number already exists.');
-    }
-    throw error;
-  }
-}
-
 export async function authenticateUser({ identifier, password }) {
-  const isEmail = identifier.includes('@');
-  const normalizedIdentifier = isEmail
-    ? identifier.toLowerCase()
-    : identifier.replace(/[().\s-]/g, '');
-  const user = await User.findOne(
-    isEmail ? { email: normalizedIdentifier } : { phone: normalizedIdentifier }
-  ).select('+passwordHash +tokenVersion');
+  const normalizedIdentifier = identifier.toLowerCase();
+  const user = await User.findOne({ email: normalizedIdentifier }).select(
+    '+passwordHash +tokenVersion'
+  );
   if (!user || !(await bcrypt.compare(password, user.passwordHash)) || user.status !== 'active') {
     throw new AppError(401, 'Email or password is incorrect.');
   }
@@ -125,21 +98,17 @@ export async function updateUserProfile(user, updates) {
       throw new AppError(401, 'Mật khẩu hiện tại không chính xác.');
     }
 
-    const isEmail = loginIdentifier.includes('@');
-    const email = isEmail ? loginIdentifier.toLowerCase() : undefined;
-    const phone = isEmail ? undefined : loginIdentifier.replace(/[().\s-]/g, '');
+    const email = loginIdentifier.toLowerCase();
     if (email === env.adminEmail && !user.isSystemAdmin) {
       throw new AppError(409, 'Email này được dành riêng cho tài khoản quản trị hệ thống.');
     }
 
-    const identity = email ? { email } : { phone };
-    const existingAccount = await User.exists({ ...identity, _id: { $ne: user._id } });
+    const existingAccount = await User.exists({ email, _id: { $ne: user._id } });
     if (existingAccount) {
-      throw new AppError(409, 'Email hoặc số điện thoại này đã được tài khoản khác sử dụng.');
+      throw new AppError(409, 'Email này đã được tài khoản khác sử dụng.');
     }
 
     user.email = email;
-    user.phone = phone;
   }
 
   Object.assign(user, profileUpdates);
@@ -149,7 +118,7 @@ export async function updateUserProfile(user, updates) {
     await user.save();
   } catch (error) {
     if (error?.code === 11000) {
-      throw new AppError(409, 'Email hoặc số điện thoại này đã được tài khoản khác sử dụng.');
+      throw new AppError(409, 'Email này đã được tài khoản khác sử dụng.');
     }
     throw error;
   }

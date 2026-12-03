@@ -78,7 +78,7 @@ export default function AdminShell() {
                 ...account,
                 ...updatedUser,
                 name: updatedUser.displayName,
-                email: updatedUser.email || updatedUser.phone || '',
+                email: updatedUser.email || '',
                 joinedAt: updatedUser.joinedAt,
               }
             : account
@@ -180,7 +180,7 @@ export default function AdminShell() {
           </div>
           <div className="flex items-center gap-2">
             <span className="hidden max-w-48 truncate text-xs text-slate-500 sm:inline dark:text-slate-400">
-              {user.email || user.phone}
+              {user.email}
             </span>
             <button
               type="button"

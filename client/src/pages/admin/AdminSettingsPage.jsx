@@ -21,7 +21,7 @@ export default function AdminSettingsPage() {
         <dl className="mt-4 divide-y divide-slate-100 text-sm dark:divide-slate-800">
           <div className="flex items-center justify-between gap-4 py-3">
             <dt className="text-slate-500 dark:text-slate-400">Thông tin đăng nhập</dt>
-            <dd className="font-medium">{user.email || user.phone}</dd>
+            <dd className="font-medium">{user.email}</dd>
           </div>
           <div className="flex items-center justify-between gap-4 py-3">
             <dt className="text-slate-500 dark:text-slate-400">Vai trò</dt>

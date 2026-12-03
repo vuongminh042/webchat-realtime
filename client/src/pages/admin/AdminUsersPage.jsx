@@ -33,7 +33,7 @@ export default function AdminUsersPage() {
   const [userToDelete, setUserToDelete] = useState(null);
 
   const filteredUsers = users.filter((user) => {
-    const matchesSearch = `${user.name} ${user.email} ${user.phone || ''}`.toLocaleLowerCase('vi-VN').includes(search.toLocaleLowerCase('vi-VN'));
+    const matchesSearch = `${user.name} ${user.email}`.toLocaleLowerCase('vi-VN').includes(search.toLocaleLowerCase('vi-VN'));
     return matchesSearch && (statusFilter === 'all' || user.status === statusFilter);
   });
 
@@ -101,7 +101,7 @@ export default function AdminUsersPage() {
                 <tr key={user.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/30">
                   <td className="px-5 py-4">
                     <p className="text-sm font-semibold">{user.name}</p>
-                    <p className="mt-0.5 text-xs text-slate-400">{user.email || user.phone}</p>
+                    <p className="mt-0.5 text-xs text-slate-400">{user.email}</p>
                   </td>
                   <td className="px-5 py-4">
                     <Avatar src={user.avatar} name={user.name} size="sm" />

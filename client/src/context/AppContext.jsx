@@ -6,18 +6,32 @@ const AppContext = createContext(null);
 
 function getAuthErrorNotification(error, action) {
   if (error.status === 401 && action === 'login') {
-    return 'Email/số điện thoại hoặc mật khẩu không chính xác.';
+    return 'Email hoặc mật khẩu không chính xác.';
   }
   if (error.status === 409 && action === 'register') {
-    return 'Email hoặc số điện thoại này đã được sử dụng hoặc không thể đăng ký.';
+    return 'Email này đã được sử dụng hoặc không thể đăng ký.';
   }
   if (error.status === 429) {
-    return `Bạn đã thử ${action === 'register' ? 'đăng ký' : 'đăng nhập'} quá nhiều lần. Vui lòng thử lại sau.`;
+    const actionName = {
+      register: 'đăng ký hoặc yêu cầu mã xác minh',
+      login: 'đăng nhập',
+      'forgot-password': 'yêu cầu đặt lại mật khẩu',
+    }[action] || 'yêu cầu mã xác minh';
+    return `Bạn đã ${actionName} quá nhiều lần. Vui lòng thử lại sau.`;
+  }
+  if (error.status === 503 && action !== 'login') {
+    return 'Máy chủ hiện không gửi được email. Vui lòng kiểm tra cấu hình SMTP hoặc thử lại sau.';
+  }
+  if (error.status === 503) {
+    return 'Máy chủ hiện tạm thời không khả dụng. Vui lòng thử lại sau.';
   }
   if (error.status === 400) {
+    if (action === 'forgot-password') {
+      return 'Email chưa hợp lệ. Vui lòng kiểm tra lại địa chỉ email.';
+    }
     return action === 'register'
       ? 'Thông tin đăng ký chưa hợp lệ. Vui lòng kiểm tra lại các trường.'
-      : 'Thông tin đăng nhập chưa hợp lệ. Vui lòng kiểm tra lại email/số điện thoại và mật khẩu.';
+      : 'Thông tin đăng nhập chưa hợp lệ. Vui lòng kiểm tra lại email và mật khẩu.';
   }
   if (!Number.isInteger(error.status)) {
     return 'Không thể kết nối đến máy chủ. Vui lòng kiểm tra kết nối mạng và thử lại.';
@@ -119,11 +133,60 @@ export function AppProvider({ children }) {
 
   const register = async (account) => {
     try {
-      await apiRequest('/auth/register', { method: 'POST', body: account });
-      addToast('Đăng ký thành công! Vui lòng đăng nhập.', 'success');
-      return { success: true, error: null };
+      const { email } = await apiRequest('/auth/register', { method: 'POST', body: account });
+      addToast('Mã xác minh đã được gửi tới email.', 'success');
+      return { success: true, email, error: null };
     } catch (error) {
       addToast(getAuthErrorNotification(error, 'register'), 'error');
+      return { success: false, error };
+    }
+  };
+
+  const verifyRegistration = async (verification) => {
+    try {
+      await apiRequest('/auth/register/verify', { method: 'POST', body: verification });
+      addToast('Email đã được xác minh. Bạn có thể đăng nhập.', 'success');
+      return { success: true, error: null };
+    } catch (error) {
+      return { success: false, error };
+    }
+  };
+
+  const resendRegistrationCode = async (email) => {
+    try {
+      await apiRequest('/auth/register/resend', { method: 'POST', body: { email } });
+      return { success: true, error: null };
+    } catch (error) {
+      return {
+        success: false,
+        error: { status: error.status, message: getAuthErrorNotification(error, 'register') },
+      };
+    }
+  };
+
+  const requestPasswordReset = async (email) => {
+    try {
+      const { message } = await apiRequest('/auth/forgot-password', {
+        method: 'POST',
+        body: { email },
+      });
+      return { success: true, message, error: null };
+    } catch (error) {
+      return {
+        success: false,
+        error: { status: error.status, message: getAuthErrorNotification(error, 'forgot-password') },
+      };
+    }
+  };
+
+  const resetPasswordWithCode = async (resetRequest) => {
+    try {
+      await apiRequest('/auth/reset-password', { method: 'POST', body: resetRequest });
+      addToast('Đặt lại mật khẩu thành công. Hãy đăng nhập bằng mật khẩu mới.', 'success');
+      setUser(null);
+      setIsAuthenticated(false);
+      return { success: true, error: null };
+    } catch (error) {
       return { success: false, error };
     }
   };
@@ -140,6 +203,21 @@ export function AppProvider({ children }) {
       return { user: currentUser, error: null };
     } catch (error) {
       addToast(getAuthErrorNotification(error, 'login'), 'error');
+      return { user: null, error };
+    }
+  };
+
+  const loginWithGoogle = async (credential, rememberMe) => {
+    try {
+      const { user: currentUser } = await apiRequest('/auth/google', {
+        method: 'POST',
+        body: { credential, rememberMe },
+      });
+      setUser(currentUser);
+      setIsAuthenticated(true);
+      addToast('Đăng nhập Google thành công!', 'success');
+      return { user: currentUser, error: null };
+    } catch (error) {
       return { user: null, error };
     }
   };
@@ -465,7 +543,6 @@ export function AppProvider({ children }) {
         id: req.userId,
         displayName: req.displayName,
         username: req.username,
-        phone: req.phone || '',
         email: req.email || '',
         avatar: req.avatar,
         bio: req.note,
@@ -567,7 +644,12 @@ export function AppProvider({ children }) {
         isAuthenticated,
         isAuthLoading,
         login,
+        loginWithGoogle,
         register,
+        verifyRegistration,
+        resendRegistrationCode,
+        requestPasswordReset,
+        resetPasswordWithCode,
         logout,
         user,
         updateProfile,

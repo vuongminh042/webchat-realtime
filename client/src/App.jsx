@@ -6,6 +6,7 @@ import AdminShell from './components/admin/AdminShell';
 import ForgotPasswordPage from './pages/auth/ForgotPasswordPage';
 import LoginPage from './pages/auth/LoginPage';
 import RegisterPage from './pages/auth/RegisterPage';
+import VerifyEmailPage from './pages/auth/VerifyEmailPage';
 import LegalPage from './pages/LegalPage';
 import AdminDashboardPage from './pages/admin/AdminDashboardPage';
 import AdminSettingsPage from './pages/admin/AdminSettingsPage';
@@ -40,6 +41,10 @@ function AppRoutes() {
       <Route
         path="/register"
         element={isAuthLoading ? loading : isAuthenticated ? <Navigate to={homePath} replace /> : <RegisterPage />}
+      />
+      <Route
+        path="/verify-email"
+        element={isAuthLoading ? loading : isAuthenticated ? <Navigate to={homePath} replace /> : <VerifyEmailPage />}
       />
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="/terms" element={<LegalPage type="terms" />} />

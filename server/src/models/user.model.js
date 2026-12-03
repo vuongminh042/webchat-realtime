@@ -4,9 +4,9 @@ import AppError from '../utils/app-error.js';
 const userSchema = new mongoose.Schema(
   {
     fullName: { type: String, required: true, trim: true, minlength: 2, maxlength: 80 },
-    email: { type: String, trim: true, lowercase: true, maxlength: 254 },
-    phone: { type: String, trim: true, maxlength: 16 },
+    email: { type: String, required: true, trim: true, lowercase: true, maxlength: 254 },
     passwordHash: { type: String, required: true, select: false },
+    googleSub: { type: String, select: false },
     role: { type: String, enum: ['user', 'admin'], default: 'user', required: true },
     status: { type: String, enum: ['active', 'suspended'], default: 'active', required: true },
     isSystemAdmin: { type: Boolean, default: false, immutable: true },
@@ -29,11 +29,7 @@ userSchema.index(
   { email: 1 },
   { unique: true, partialFilterExpression: { email: { $type: 'string' } } }
 );
-userSchema.index(
-  { phone: 1 },
-  { unique: true, partialFilterExpression: { phone: { $type: 'string' } } }
-);
-
+userSchema.index({ googleSub: 1 }, { unique: true, sparse: true });
 userSchema.pre('findOneAndDelete', async function () {
   const protectedUser = await this.model.findOne(this.getFilter()).select('isSystemAdmin').lean();
   if (protectedUser?.isSystemAdmin) {

@@ -11,10 +11,7 @@ const PRESENCE_OPTIONS = [
 ];
 
 function normalizeLoginIdentifier(value) {
-  const identifier = value.trim();
-  return identifier.includes('@')
-    ? identifier.toLowerCase()
-    : identifier.replace(/[().\s-]/g, '');
+  return value.trim().toLowerCase();
 }
 
 export default function ProfileSettings() {
@@ -27,13 +24,13 @@ export default function ProfileSettings() {
   const [statusEmoji, setStatusEmoji] = useState(user.statusEmoji);
   const [statusText, setStatusText] = useState(user.statusText);
   const [presence, setPresence] = useState(user.presence);
-  const [loginIdentifier, setLoginIdentifier] = useState(user.email || user.phone || '');
+  const [loginIdentifier, setLoginIdentifier] = useState(user.email || '');
   const [identifierTouched, setIdentifierTouched] = useState(false);
   const [currentPassword, setCurrentPassword] = useState('');
   const [currentPasswordTouched, setCurrentPasswordTouched] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
-  const currentLoginIdentifier = user.email || user.phone || '';
+  const currentLoginIdentifier = user.email || '';
   const identifierChanged =
     normalizeLoginIdentifier(loginIdentifier) !== normalizeLoginIdentifier(currentLoginIdentifier);
   const identifierError = identifierTouched ? getIdentifierError(loginIdentifier) : '';
@@ -218,12 +215,12 @@ export default function ProfileSettings() {
             <div>
               <div>
                 <label htmlFor="profile-login-identifier" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                  Email hoặc số điện thoại đăng nhập
+                  Email đăng nhập
                 </label>
                 <input
                   id="profile-login-identifier"
-                  type="text"
-                  autoComplete="username"
+                  type="email"
+                  autoComplete="email"
                   autoCapitalize="none"
                   spellCheck="false"
                   maxLength={254}
@@ -244,7 +241,7 @@ export default function ProfileSettings() {
                   </p>
                 ) : (
                   <p id="profile-login-identifier-help" className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
-                    Có thể đổi giữa email và số điện thoại. Tài khoản khác không được dùng thông tin này.
+                    Có thể đổi email đăng nhập. Tài khoản khác không được dùng email này.
                   </p>
                 )}
               </div>
